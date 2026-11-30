@@ -9,7 +9,7 @@ its quality gates, and buys the best 40 at equal weights, at most 10 per industr
 (score weights, number of stocks, industry limit, quality gates, AI exclusion list, costs, fee, currency hedge) and
 see the effect on performance against two benchmarks: the S&P 400 + 600 ETFs and the equal-weighted universe.
 
-**Live app:** _add the Streamlit URL here_
+**Live app:** https://ppr-quality-fund.streamlit.app
 
 ## How it stays consistent with the notebook
 

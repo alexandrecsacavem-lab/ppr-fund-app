@@ -13,7 +13,7 @@ import streamlit as st
 
 import strategy as S
 
-REPO_URL = ''        # filled in once the GitHub repository exists
+REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
 NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
 
 st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', layout='wide',
@@ -246,7 +246,7 @@ st.markdown('<div class="prose"><p>' + ' '.join(lines) + '</p></div>', unsafe_al
 
 # --- Charts -----------------------------------------------------------------------------------------------
 def style(chart, height=360):
-    return (chart.properties(height=height, background=PAPER)
+    return (chart.properties(height=height, background=PAPER, padding={'left': 5, 'top': 5, 'right': 60, 'bottom': 5})
             .configure_view(stroke=None)
             .configure_axis(labelColor=MUTED, titleColor=MUTED, gridColor=RULE, domainColor=RULE, tickColor=RULE,
                             labelFont='Source Sans 3', titleFont='Source Sans 3', labelFontSize=12, titleFontWeight='normal')
