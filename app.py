@@ -29,7 +29,7 @@ INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Dur
 
 st.markdown(f"""
 <style>
-  .block-container {{ padding-top: 2.2rem; max-width: 1180px; }}
+  .block-container {{ padding-top: 4.5rem; max-width: 1180px; }}
   .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
   .dek {{ font-size: 1.08rem; color: {INK}; max-width: 46rem; line-height: 1.55; }}
   .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
