@@ -222,6 +222,17 @@ for col, name in zip(cols, shown):
                  f'</span>{who}</div><div class="big">€{growth[name].iloc[-1]:.2f}</div>'
                  f'<div class="small">from €1 · {cagr:.1%} a year</div></div>', unsafe_allow_html=True)
 
+# Live check: our rule, rerun here, must reproduce the performance table the notebook saved
+nb_fund = data['results_base']['Fund'].astype(float)
+check_gap = (ours['stats'][nb_fund.index] - nb_fund).abs().max()
+run_date = data['meta'].get('run_date', 'an unknown date')
+if check_gap < 1e-9:
+    st.markdown(f'<p class="note" style="margin-top:-0.6rem">Our rule reproduces the notebook exactly: checked each time '
+                f'this page opens, using the data from the notebook run of {run_date}.</p>', unsafe_allow_html=True)
+else:
+    st.warning(f'Our rule no longer matches the notebook (largest difference {check_gap:.1e}). The figures on this page '
+               f'should not be used until this is fixed.')
+
 # Interpretation in words, written from the numbers
 st_mine = S.performance(returns['Your version'], returns['Market (IJH+IJR)'], rf_eur)
 st_mkt = S.performance(returns['Market (IJH+IJR)'], returns['Market (IJH+IJR)'], rf_eur)
@@ -293,8 +304,8 @@ def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
     return lines + dots + rule + ends if end_labels else lines + dots + rule
 
 
-tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver, tab_check = st.tabs(
-    ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver', 'How we checked this'])
+tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver = st.tabs(
+    ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver'])
 
 with tab_growth:
     st.altair_chart(style(line_chart(growth, '.1f', 'value of €1 (EUR)', lambda v: f'€{v:.2f}')),
@@ -496,31 +507,19 @@ with tab_saver:
                 f"saver could not yet do so without penalty. US-listed ETFs such as IJH and IJR stand in for the UCITS "
                 f"equivalents an EU saver would actually buy.</p></div>", unsafe_allow_html=True)
 
-with tab_check:
-    run_date = data['meta'].get('run_date', 'unknown date')
-    nb = data['results_base']
-    nb_fund = nb['Fund'].astype(float)
-    app_fund = ours['stats'][nb_fund.index]
-    gap = (app_fund - nb_fund).abs().max()
-    ok = gap < 1e-9
-    st.markdown(f"""
-<div class="prose">
-<p>This app does not have its own version of the strategy. Its calculations are the functions of our notebook
-(<code>{NOTEBOOK_NAME}</code>), copied into <code>strategy.py</code> without changing a formula, and its data are the
-notebook's own, saved at the end of the run of <b>{run_date}</b>: every company, share price and accounting figure.</p>
-<p>Each time the app starts it reruns our rule and compares the result with the performance table the notebook saved.
-{'<b>They match</b>: the largest difference across the ten measures is ' + f'{gap:.0e}' + ', which is rounding noise.'
- if ok else '<b>They do not match</b> (largest difference ' + f'{gap:.2e}' + '). Please tell us.'}
-The repository also contains <code>test_consistency.py</code>, which reruns all eleven sensitivity variants of the
-notebook and checks every number.</p>
-<p><b>What you cannot change here, and why.</b> The size band ($0.5–10bn), the liquidity floor, the 90-day reporting
-lag and the sample period are fixed, because changing them needs new downloads from the SEC and Yahoo Finance, which
-take about 35 minutes in the notebook.</p>
-<p><b>Limitations that apply to every version.</b> The universe holds only companies still listed today, so firms
-that were later taken over or went bankrupt never enter the backtest (survivorship bias). This flatters every
-version against the ETFs, but not against the opportunity set. Dividends are counted before US withholding tax, and
-SEC figures may include later restatements.</p>
-</div>""", unsafe_allow_html=True)
+with st.expander('Limits of this backtest'):
+    st.markdown("""
+- **What you can change.** The app changes the assumptions our group tested in its sensitivity analysis. Everything else
+  (the size band, the liquidity floor, the 90-day reporting lag, the leverage and acquisition limits and the sample
+  period) stays at the values of the rule we froze on 28 November 2026.
+- **Survivorship bias.** The universe holds only companies still listed today, so firms that were later taken over or
+  went bankrupt never enter the backtest. This flatters every version against the ETFs, but not against the
+  opportunity set, which suffers from the same bias.
+- **Simplifications.** Dividends are counted before US withholding tax, SEC figures may include later restatements,
+  and trading costs are a flat 0.20% of each euro traded.
+- **How it was built.** The calculations are our notebook's functions and its data; the code, and a test that checks
+  every number against the notebook, are in the GitHub repository linked below.
+""")
 
 st.divider()
 st.markdown(f'<p class="note">A backtest, not a promise: past results, simulated with free data, do not predict '

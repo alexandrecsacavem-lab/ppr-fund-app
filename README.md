@@ -21,8 +21,8 @@ see the effect on performance against two benchmarks: the S&P 400 + 600 ETFs and
   exchange rate and interest rates (`market.parquet`), and the notebook's own results (`base_returns_eur.parquet`,
   `results_base.csv`, `sensitivity.csv`). `meta.json` records the date of that run.
 - `test_consistency.py` recomputes the base case and all eleven sensitivity variants of the notebook from these data
-  and stops with an error if any number differs. The app also repeats the base-case check every time it starts
-  ("How we checked this" tab).
+  and stops with an error if any number differs. The app also repeats the base-case check every time it opens
+  and says so under the headline figures.
 
 The app does not download data itself: the notebook's downloads from the SEC and Yahoo Finance take about 35 minutes.
 For the same reason, the size band, liquidity floor, reporting lag and sample period cannot be changed in the app.
