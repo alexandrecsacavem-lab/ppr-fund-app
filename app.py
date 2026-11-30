@@ -1,0 +1,477 @@
+"""
+PPR Quality Small & Mid-Cap Fund: an interactive version of the group notebook's backtest.
+
+All calculations come from strategy.py, which copies the notebook's functions; the data are the notebook's own,
+exported after a full run. Run locally with:  streamlit run app.py
+"""
+import html
+
+import altair as alt
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+import strategy as S
+
+REPO_URL = ''        # filled in once the GitHub repository exists
+NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
+
+st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', layout='wide',
+                   initial_sidebar_state='expanded')
+
+# --- Look and feel ----------------------------------------------------------------------------------------
+INK, MUTED, RULE, PAPER = '#26231f', '#6b665e', '#e4ddd1', '#fbf8f3'
+COLORS = {'Your version': '#257de0', 'Opportunity set': '#f47230', 'Market (IJH+IJR)': '#00b894',
+          'Our rule': '#6b665e'}
+INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Durbl': 'Consumer durables',
+            'Enrgy': 'Energy', 'Hlth': 'Healthcare', 'Manuf': 'Manufacturing', 'NoDur': 'Consumer staples',
+            'Other': 'Other', 'Shops': 'Retail & wholesale', 'Telcm': 'Telecoms', 'Utils': 'Utilities'}
+
+st.markdown(f"""
+<style>
+  .block-container {{ padding-top: 2.2rem; max-width: 1180px; }}
+  .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
+  .dek {{ font-size: 1.08rem; color: {INK}; max-width: 46rem; line-height: 1.55; }}
+  .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
+  .state {{ border-left: 3px solid {COLORS['Your version']}; padding: 0.35rem 0 0.35rem 0.8rem; margin: 0.8rem 0 1.2rem 0; max-width: 46rem; }}
+  .ledger-fig {{ border-top: 1px solid {INK}; padding-top: 0.5rem; }}
+  .ledger-fig .who {{ font-size: 0.85rem; color: {MUTED}; }}
+  .ledger-fig .big {{ font-family: 'Source Serif 4', Georgia, serif; font-size: 2.1rem; line-height: 1.15; font-variant-numeric: tabular-nums; }}
+  .ledger-fig {{ margin-bottom: 1.4rem; }}
+  .ledger-fig .small {{ font-size: 0.9rem; color: {MUTED}; font-variant-numeric: tabular-nums; }}
+  .swatch {{ display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }}
+  table.ledger, table.ledger tr, table.ledger th, table.ledger td {{ border-left: none !important; border-right: none !important; border-top: none; background: transparent !important; }}
+  table.ledger {{ border: none !important; border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.95rem; }}
+  table.ledger th {{ text-align: right; font-weight: 600; border-bottom: 1px solid {INK}; padding: 6px 10px; }}
+  table.ledger th:first-child, table.ledger td:first-child {{ text-align: left; }}
+  table.ledger td {{ text-align: right; border-bottom: 1px solid {RULE}; padding: 6px 10px; }}
+  table.ledger tr.sub td {{ color: {MUTED}; }}
+  .prose p {{ max-width: 46rem; line-height: 1.6; }}
+</style>
+""", unsafe_allow_html=True)
+
+
+# --- Data and cached runs ---------------------------------------------------------------------------------
+@st.cache_data(show_spinner='Loading the notebook data…')
+def load():
+    return S.load_data('data')
+
+
+data = load()
+m = data['market']
+rf_eur = m['rf_eur']
+
+BASE = dict(w_fcf=40, w_growth=30, w_roic=30, w_debt=0, lookback=3, fcf_years=3, sbc=True, ai=True,
+            n_stocks=40, max_ind=10, cost_bp=20, fee_bp=125, hedged=False)
+
+
+def to_args(c):
+    # Turn the controls into the arguments of strategy.run_variant (exactly the notebook's settings for the base case).
+    raw = {'fcf_yield': c['w_fcf'], 'growth': c['w_growth'], 'roic': c['w_roic'], 'low_leverage': c['w_debt']}
+    total = sum(raw.values())
+    if total == 0:                                                   # all sliders at zero: fall back to our weights
+        raw, total = {'fcf_yield': 40, 'growth': 30, 'roic': 30}, 100
+    weights = {k: v / total for k, v in raw.items() if v > 0}
+    return dict(filters=dict(lookback=c['lookback'], fcf_positive_years=min(c['fcf_years'], c['lookback']),
+                             subtract_sbc=c['sbc'], use_ai_list=c['ai']),
+                score_weights=weights, n_stocks=c['n_stocks'], max_per_industry=c['max_ind'],
+                cost=c['cost_bp'] / 10000, fee=c['fee_bp'] / 10000, hedged=c['hedged'])
+
+
+@st.cache_data(show_spinner='Rerunning the backtest…', max_entries=64)
+def run(settings: tuple):
+    out = S.run_variant(data, **to_args(dict(settings)))
+    return {k: out[k] for k in ['stats', 'fund_eur', 'market_eur', 'picks', 'turnover']}
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def run_opportunity(cost, fee, hedged):
+    return S.opportunity_set(data, cost=cost, fee=fee, hedged=hedged)
+
+
+# --- Controls ---------------------------------------------------------------------------------------------
+for key, value in BASE.items():
+    st.session_state.setdefault(key, value)
+
+
+def reset():
+    for key, value in BASE.items():
+        st.session_state[key] = value
+
+
+pct = lambda bp: f'{bp / 100:.2f}%'
+with st.sidebar:
+    st.markdown('### Change the rule')
+    st.markdown(f'<p class="note">Everything starts at the rule we froze on 28 November 2026. '
+                f'Change anything and the whole backtest reruns: selection, trading, costs and euros.</p>',
+                unsafe_allow_html=True)
+    st.button('Back to our rule', on_click=reset, width='stretch')
+
+    st.markdown('**How companies are scored**')
+    st.caption('Each company is ranked against its own industry on these measures. The weights are rescaled to add up to 100%.')
+    st.slider('Free-cash-flow yield', 0, 100, step=5, key='w_fcf')
+    st.slider('Organic revenue growth', 0, 100, step=5, key='w_growth')
+    st.slider('Return on invested capital', 0, 100, step=5, key='w_roic')
+    st.slider('Low debt (net debt / EBITDA)', 0, 100, step=5, key='w_debt',
+              help='Not in our rule: debt is only a gate (at most 3x EBITDA). Our earlier draft gave it 10%.')
+
+    st.markdown('**Quality gates**')
+    st.radio('Measures based on', [3, 1], key='lookback', horizontal=True,
+             format_func=lambda v: 'three-year averages' if v == 3 else 'last year only')
+    st.slider('Years of positive free cash flow required', 1, 3, key='fcf_years',
+              disabled=st.session_state['lookback'] == 1,
+              help='With last-year figures, free cash flow only has to be positive last year.')
+    st.checkbox('Count stock-based pay as a cost in free cash flow', key='sbc')
+    st.checkbox('Exclude AI-exposed industries from June 2023', key='ai',
+                help='IT services, staffing, advertising, consulting, publishing and education.')
+
+    st.markdown('**The portfolio**')
+    st.slider('Number of stocks', 20, 60, step=5, key='n_stocks')
+    st.slider('Most stocks from one industry', 3, 20, key='max_ind')
+    st.caption(f"That caps any industry at {st.session_state['max_ind'] / st.session_state['n_stocks']:.0%} "
+               f"of the fund at each June.")
+
+    st.markdown('**Costs and currency**')
+    st.select_slider('Trading cost, per euro bought or sold', options=list(range(0, 105, 5)), key='cost_bp',
+                     format_func=pct)
+    st.select_slider('Management fee, per year', options=list(range(0, 255, 5)), key='fee_bp', format_func=pct)
+    st.toggle('Hedge the dollar into euros', key='hedged')
+
+controls = {k: st.session_state[k] for k in BASE}
+is_base = controls == BASE
+
+mine = run(tuple(controls.items()))
+ours = run(tuple(BASE.items()))
+args = to_args(controls)
+opp = run_opportunity(args['cost'], args['fee'], args['hedged'])
+returns = pd.DataFrame({'Your version': mine['fund_eur'], 'Our rule': ours['fund_eur'],
+                        'Opportunity set': opp, 'Market (IJH+IJR)': mine['market_eur']})
+shown = ['Your version', 'Opportunity set', 'Market (IJH+IJR)'] + ([] if is_base else ['Our rule'])
+label = 'our fund' if is_base else 'your version'
+FUND_NAME = 'Our fund' if is_base else 'Your version'               # how the user's line is called on screen
+COLORS['Our fund'] = COLORS['Your version']
+
+
+def describe_changes(c):
+    # Plain-language list of what differs from our rule.
+    out = []
+    w = (c['w_fcf'], c['w_growth'], c['w_roic'], c['w_debt'])
+    if w != (40, 30, 30, 0) and sum(w) == 0:
+        out.append('all score weights at zero (our weights are used instead)')
+    elif w != (40, 30, 30, 0):
+        total = sum(w)
+        parts = [f'{v / total:.0%} {n}' for v, n in zip(w, ['cash-flow yield', 'growth', 'return on capital', 'low debt']) if v]
+        out.append('score weights of ' + ', '.join(parts))
+    if c['lookback'] == 1:
+        out.append('last-year figures instead of three-year averages')
+    elif c['fcf_years'] != 3:
+        out.append(f"positive free cash flow in {c['fcf_years']} of 3 years")
+    if not c['sbc']:
+        out.append('stock-based pay not counted as a cost')
+    if not c['ai']:
+        out.append('no AI exclusion list')
+    if (c['n_stocks'], c['max_ind']) != (40, 10):
+        out.append(f"{c['n_stocks']} stocks, at most {c['max_ind']} per industry")
+    if c['cost_bp'] != 20:
+        out.append(f"trading costs of {pct(c['cost_bp'])}")
+    if c['fee_bp'] != 125:
+        out.append(f"a {pct(c['fee_bp'])} fee")
+    if c['hedged']:
+        out.append('the dollar hedged')
+    return out
+
+
+# --- Masthead ---------------------------------------------------------------------------------------------
+st.markdown('<div class="kicker">Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
+st.title('A quality small & mid-cap fund for Portuguese retirement savers')
+st.markdown(
+    '<p class="dek">Every June the fund ranks US companies worth $0.5–10bn against their industry peers on '
+    'free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality gates, '
+    'and buys the best 40 at equal weights. It is held through a PPR, so savers get the tax deduction on the way '
+    'in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the rule '
+    'on the left and see what would have happened.</p>', unsafe_allow_html=True)
+
+if is_base:
+    st.markdown('<div class="state">You are looking at our rule exactly as frozen. These are the numbers in the '
+                'notebook and the prospectus.</div>', unsafe_allow_html=True)
+else:
+    hedge_note = (' With the dollar hedged, the market and the opportunity set are hedged too; our rule stays as '
+                  'frozen, unhedged.' if controls['hedged'] else '')
+    st.markdown(f'<div class="state">Your version: {"; ".join(describe_changes(controls))}. Our rule stays on '
+                f'the charts as a grey dashed line, so you can see what your changes did.{hedge_note}</div>',
+                unsafe_allow_html=True)
+
+fewest = int(mine['stats']['Fewest stocks held in a June'])
+if fewest < controls['n_stocks']:
+    st.warning(f"In some Junes, the gates and the industry limit left fewer companies than the {controls['n_stocks']} "
+               f"you asked for, so the fund held as few as {fewest} stocks.")
+
+# --- Headline figures -------------------------------------------------------------------------------------
+growth = (1 + returns).cumprod()
+start = returns.index[0] - pd.offsets.MonthEnd(1)
+growth = pd.concat([pd.DataFrame(1.0, index=[start], columns=returns.columns), growth])
+
+cols = st.columns(4 if not is_base else 3)
+for col, name in zip(cols, shown):
+    r = returns[name]
+    cagr = (1 + r).prod() ** (12 / len(r)) - 1
+    who = {'Your version': 'Our fund' if is_base else 'Your version', 'Our rule': 'Our rule',
+           'Opportunity set': 'Opportunity set (whole universe)',
+           'Market (IJH+IJR)': 'Market: S&P 400 + 600 ETFs'}[name]
+    col.markdown(f'<div class="ledger-fig"><div class="who"><span class="swatch" style="background:{COLORS[name]}">'
+                 f'</span>{who}</div><div class="big">€{growth[name].iloc[-1]:.2f}</div>'
+                 f'<div class="small">from €1 · {cagr:.1%} a year</div></div>', unsafe_allow_html=True)
+
+# Interpretation in words, written from the numbers
+st_mine = S.performance(returns['Your version'], returns['Market (IJH+IJR)'], rf_eur)
+st_mkt = S.performance(returns['Market (IJH+IJR)'], returns['Market (IJH+IJR)'], rf_eur)
+gap = (st_mine['Annualised compound return (CAGR)'] - st_mkt['Annualised compound return (CAGR)']) * 100
+sharpe_gap = st_mine['Sharpe ratio'] - st_mkt['Sharpe ratio']
+t = st_mine['Alpha t-statistic']
+lines = []
+lines.append(f"{label.capitalize()} {'beat' if gap > 0 else 'trailed'} the ETFs by {abs(gap):.1f} percentage points a "
+             f"year after all costs, with {st_mine['Annualised volatility']:.0%} volatility against "
+             f"{st_mkt['Annualised volatility']:.0%} for the market.")
+if abs(sharpe_gap) < 0.05:
+    lines.append(f"Per unit of risk, though, it was a draw: Sharpe ratios of {st_mine['Sharpe ratio']:.2f} and "
+                 f"{st_mkt['Sharpe ratio']:.2f}. Most of the extra return came with extra risk.")
+else:
+    lines.append(f"Per unit of risk it did {'better' if sharpe_gap > 0 else 'worse'}: a Sharpe ratio of "
+                 f"{st_mine['Sharpe ratio']:.2f} against {st_mkt['Sharpe ratio']:.2f}.")
+lines.append(f"The alpha of {st_mine['Alpha (annualised)']:.1%} a year has a t-statistic of {t:.2f}"
+             + (", so twelve years of data cannot tell it apart from luck." if abs(t) < 2 else
+                ", large enough to be unlikely to be luck alone."))
+st.markdown('<div class="prose"><p>' + ' '.join(lines) + '</p></div>', unsafe_allow_html=True)
+
+
+# --- Charts -----------------------------------------------------------------------------------------------
+def style(chart, height=360):
+    return (chart.properties(height=height, background=PAPER)
+            .configure_view(stroke=None)
+            .configure_axis(labelColor=MUTED, titleColor=MUTED, gridColor=RULE, domainColor=RULE, tickColor=RULE,
+                            labelFont='Source Sans 3', titleFont='Source Sans 3', labelFontSize=12, titleFontWeight='normal')
+            .configure_legend(labelColor=INK, labelFont='Source Sans 3', labelFontSize=12, orient='top', title=None,
+                              symbolType='stroke', symbolStrokeWidth=3)
+            .configure_text(font='Source Sans 3'))
+
+
+def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
+    # Lines with direct labels at the end and one hover readout listing every series at the hovered month.
+    wide = wide[[c for c in wide.columns if c in shown]].rename(columns={'Your version': FUND_NAME})
+    names = list(wide.columns)
+    keys = {n: f's{i}' for i, n in enumerate(names)}
+    flat = wide[names].rename(columns=keys).rename_axis('date').reset_index()
+    for n, k in keys.items():
+        flat[f'{k}_txt'] = wide[n].map(label_fmt).values
+    long = wide[names].rename_axis('date').reset_index().melt('date', var_name='series', value_name='value')
+
+    domain = names
+    color = alt.Color('series:N', scale=alt.Scale(domain=domain, range=[COLORS[n] for n in domain]),
+                      legend=alt.Legend(title=None))
+    dash = alt.StrokeDash('series:N', scale=alt.Scale(domain=domain, range=[[6, 4] if n == 'Our rule' else [1, 0] for n in domain]),
+                          legend=None)
+    x = alt.X('date:T', title=None, axis=alt.Axis(format='%Y', tickCount=12))
+    y = alt.Y('value:Q', title=y_title, axis=alt.Axis(format=fmt), scale=alt.Scale(zero=False))
+    hover = alt.selection_point(nearest=True, on='pointerover', fields=['date'], empty=False, clear='pointerout')
+
+    lines = alt.Chart(long).mark_line(strokeWidth=2).encode(x=x, y=y, color=color, strokeDash=dash)
+    dots = alt.Chart(long).mark_point(filled=True, size=60, stroke=PAPER, strokeWidth=2).encode(
+        x=x, y=y, color=color, opacity=alt.condition(hover, alt.value(1), alt.value(0)))
+    rule = alt.Chart(flat).mark_rule(color=MUTED, strokeWidth=1).encode(
+        x='date:T', opacity=alt.condition(hover, alt.value(0.5), alt.value(0)),
+        tooltip=[alt.Tooltip('date:T', title='Month', format='%B %Y')] +
+                [alt.Tooltip(f'{k}_txt:N', title=n) for n, k in keys.items()]).add_params(hover)
+    last = long[long['date'] == long['date'].max()].sort_values('value').copy()
+    last['txt'] = last['value'].map(label_fmt)
+    gap = 0.045 * (long['value'].max() - long['value'].min())          # keep end labels at least this far apart
+    ly = list(last['value'])
+    for i in range(1, len(ly)):
+        ly[i] = max(ly[i], ly[i - 1] + gap)
+    last['label_y'] = ly
+    ends = alt.Chart(last).mark_text(align='left', dx=6, fontSize=12, color=INK).encode(
+        x=x, y=alt.Y('label_y:Q'), text='txt:N')
+    return lines + dots + rule + ends if end_labels else lines + dots + rule
+
+
+tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver, tab_check = st.tabs(
+    ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver', 'How we checked this'])
+
+with tab_growth:
+    st.altair_chart(style(line_chart(growth, '.1f', 'value of €1 (EUR)', lambda v: f'€{v:.2f}')),
+                    width='stretch', theme=None)
+    st.markdown('<p class="note">All lines start at €1 on 30 June 2014 and are in euros, after trading costs and the '
+                'management fee. The ETFs pay only their own small fees, already in their prices, so the comparison '
+                'is the one a saver actually faces.</p>', unsafe_allow_html=True)
+
+    st.markdown('#### How far below its last peak')
+    dd = growth / growth.cummax().clip(lower=1) - 1
+    st.altair_chart(style(line_chart(dd, '.0%', 'below previous peak', lambda v: f'{v:.0%}', end_labels=False), height=240),
+                    width='stretch', theme=None)
+    worst = dd['Your version'].idxmin()
+    st.markdown(f'<p class="note">The deepest fall for {label} was {dd["Your version"].min():.0%}, in '
+                f'{worst:%B %Y}. A saver who had invested at the previous peak would have seen that loss before '
+                f'recovering. The PPR exit penalty is what keeps savers from selling at moments like this.</p>',
+                unsafe_allow_html=True)
+
+PCT = ['Annualised average return', 'Annualised compound return (CAGR)', 'Annualised volatility', 'Maximum drawdown',
+       'Alpha (annualised)', 'Tracking error']
+
+
+def fmt(measure, v):
+    if pd.isna(v):
+        return '–'
+    return f'{v:.1%}' if measure in PCT else f'{v:.2f}'
+
+
+def ledger(df, swatches=True, left=()):
+    # A plain ruled table; columns listed in `left` hold text and are left-aligned.
+    align = lambda c: ' style="text-align:left"' if c in left else ''
+    head = ''.join(f'<th{align(c)}>{("<span class=swatch style=background:" + COLORS[c] + "></span>") if swatches and c in COLORS else ""}{html.escape(str(c))}</th>'
+                   for c in df.columns)
+    body = ''.join(f'<tr><td>{html.escape(str(i))}</td>' + ''.join(f'<td{align(c)}>{html.escape(str(v))}</td>' for c, v in row.items()) + '</tr>'
+                   for i, row in df.iterrows())
+    return f'<table class="ledger"><tr><th></th>{head}</tr>{body}</table>'
+
+
+with tab_numbers:
+    mkt = returns['Market (IJH+IJR)']
+    table = pd.DataFrame({n: S.performance(returns[n], mkt, rf_eur) for n in shown})
+    table.loc[['Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio'], 'Market (IJH+IJR)'] = np.nan
+    shown_table = table.apply(lambda col: [fmt(i, v) for i, v in col.items()]).set_axis(table.index)
+    shown_table = shown_table.rename(columns={'Your version': FUND_NAME})
+    st.markdown('Measured against the market benchmark, from monthly euro returns after costs and fees, July 2014 to October 2026.')
+    st.markdown(ledger(shown_table), unsafe_allow_html=True)
+
+    st.markdown('#### What the stock selection adds')
+    sel = S.performance(returns['Your version'], returns['Opportunity set'], rf_eur)
+    sel = sel[['Beta', 'Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio']]
+    st.markdown(f'Against the opportunity set, which holds every company in the universe with the same costs and fee, '
+                f'{label} has an alpha of **{sel["Alpha (annualised)"]:.1%}** a year (t-statistic '
+                f'{sel["Alpha t-statistic"]:.2f}) and an information ratio of **{sel["Information ratio"]:.2f}**. '
+                f'This comparison isolates the selection itself, and it is fairer than the ETF comparison, because '
+                f'both portfolios suffer the same survivorship bias.')
+
+    vol = table.loc['Annualised volatility', 'Your version']
+    sri = S.risk_class(vol)
+    st.markdown(f'**Risk class.** A volatility of {vol:.1%} maps to class **{sri} of 7** on the PRIIPs scale'
+                + (' (class 5 starts at 20%, so this is close to the line).' if sri == 5 and vol < 0.21 else '.'))
+
+    with st.expander('What these measures mean'):
+        st.markdown("""
+- **Annualised average return**: the mean monthly return × 12. **CAGR**: the yearly growth rate actually achieved.
+- **Volatility**: how much monthly returns swing, × √12. Class 5 of 7 on the EU risk scale means 20–30%.
+- **Sharpe ratio**: return above 3-month Euribor per unit of volatility.
+- **Maximum drawdown**: the largest fall from a previous peak.
+- **Beta**: how much the portfolio moves when the market moves 1%. Monthly, not annualised.
+- **Alpha**: yearly return left over once market exposure is accounted for. A t-statistic above about 2 suggests it is not luck.
+- **Tracking error** and **information ratio**: how far the portfolio strays from the benchmark, and how much extra return it earns per unit of straying.
+""")
+
+with tab_years:
+    yearly = (1 + returns[shown]).groupby(returns.index.year).prod() - 1
+    diff = (yearly['Your version'] - yearly['Market (IJH+IJR)']).rename('gap').rename_axis('year').reset_index()
+    diff['sign'] = np.where(diff['gap'] >= 0, 'ahead', 'behind')
+    diff['txt'] = diff['gap'].map(lambda v: f'{100 * v:+.1f} pts')
+    bars = alt.Chart(diff).mark_bar(cornerRadiusEnd=3, size=28).encode(
+        x=alt.X('year:O', title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y('gap:Q', title='ahead of the market (percentage points)', axis=alt.Axis(format='+.0%')),
+        color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=['#257de0', '#ec4647']), legend=None),
+        tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
+    zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=INK, strokeWidth=1).encode(y='y:Q')
+    ahead = int((diff['gap'] > 0).sum())
+    st.markdown(f'{label.capitalize()} was ahead of the market in **{ahead} of {len(diff)}** calendar years. '
+                f'2014 covers July to December and 2026 January to October.')
+    st.altair_chart(style(bars + zero, height=260), width='stretch', theme=None)
+    table = yearly.map(lambda v: f'{v:.1%}')
+    table['Ahead of the market (points)'] = diff.set_index('year')['txt'].str.replace(' pts', '')
+    if is_base:
+        table = table.rename(columns={'Your version': 'Our fund'})
+    st.markdown(ledger(table), unsafe_allow_html=True)
+
+with tab_holdings:
+    picks = mine['picks']
+    junes = sorted(picks['formation'].unique())
+    june = st.select_slider('June', options=junes, value=junes[-1], format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
+    held = picks[picks['formation'] == june].sort_values('score', ascending=False)
+    turnover = mine['turnover']
+    t_june = turnover.get(pd.Timestamp(june) + pd.offsets.MonthEnd(0), np.nan)
+    st.markdown(f"{len(held)} companies bought on {pd.Timestamp(june):%d %B %Y}, each at {1 / len(held):.1%} of the fund. "
+                + (f"Rebuilding the portfolio that June meant trading {t_june:.0%} of its value."
+                   if pd.Timestamp(june) != pd.Timestamp(junes[0]) else 'This was the first purchase, from cash.'))
+    view = pd.DataFrame({
+        'Company': held['name'].str.replace(r'\s*/[A-Za-z]{2,3}/?\s*$', '', regex=True).str.title(), 'Ticker': held['ticker'],
+        'Industry': held['industry'].map(INDUSTRY),
+        'Score': held['score'].map(lambda v: f'{v:.2f}'),
+        'FCF yield': held['fcf_yield'].map(lambda v: f'{v:.1%}'),
+        'Organic growth': held['growth'].map(lambda v: f'{v:.1%}'),
+        'ROIC': held['roic'].map(lambda v: f'{v:.0%}' if v < 5 else 'above 500%'),
+        'Net debt / EBITDA': held['nd_ebitda'].map(lambda v: f'{v:.1f}x' if abs(v) >= 0.05 else '0.0x'),
+    }).reset_index(drop=True)
+    view.index = view.index + 1
+    if not is_base:
+        base_held = ours['picks'][ours['picks']['formation'] == june]
+        new = set(held['ticker']) - set(base_held['ticker'])
+        gone = base_held[~base_held['ticker'].isin(held['ticker'])]
+        view['Compared with our rule'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
+        st.markdown(f'{len(new)} of these are not in our rule\'s portfolio for that June'
+                    + (f"; it held instead: {', '.join(gone['ticker'])}." if len(gone) else '.'))
+    st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Compared with our rule')), unsafe_allow_html=True)
+    st.markdown('<p class="note">Measures are those known on the formation date: three-year averages of the last '
+                'fiscal years, published at least 90 days earlier. A very high ROIC means the company runs on '
+                'almost no invested capital.</p>', unsafe_allow_html=True)
+
+with tab_saver:
+    st.markdown('Three savers each put **€2,000 a year** aside, in monthly instalments, from July 2014 to October 2026. '
+                'They pay the same out of their own pocket; only the wrapper and the investment differ.')
+    band = st.radio('Age of the saver', [400, 350, 300], horizontal=True,
+                    format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
+                    help='The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
+    path_a, a = S.saver(returns['Your version'], deduction=S.PPR_DEDUCTION, cap=band, exit_tax=S.TAX_PPR_EXIT)
+    path_b, b = S.saver(returns['Your version'])
+    path_c, c = S.saver(returns['Market (IJH+IJR)'])
+    who = 'Our fund' if is_base else 'Your version'
+    savers = pd.DataFrame({f'A. {who} through the PPR': a, f'B. {who}, ordinary account': b, 'C. ETFs, ordinary account': c})
+    savers.loc['Wealth per euro paid in'] = savers.loc['Wealth after tax'] / savers.loc['Paid in by the saver']
+    shown_savers = savers.apply(lambda col: [f'{v:.2f}' if i == 'Wealth per euro paid in' else f'€{v:,.0f}'
+                                             for i, v in col.items()]).set_axis(savers.index)
+    st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
+    st.markdown(f"<div class='prose'><p>The PPR adds <b>€{a['Wealth after tax'] - b['Wealth after tax']:,.0f}</b> on the "
+                f"same investment: the tax refunds are reinvested, and gains are taxed at 8% instead of 28%. "
+                f"Against the ETFs in an ordinary account, saver A ends "
+                f"<b>€{a['Wealth after tax'] - c['Wealth after tax']:,.0f}</b> ahead. The illustration assumes the "
+                f"saver pays enough tax to use the full deduction and redeems under the legal conditions; US-listed "
+                f"ETFs such as IJH and IJR stand in for the UCITS equivalents an EU saver would actually buy.</p></div>",
+                unsafe_allow_html=True)
+
+with tab_check:
+    run_date = data['meta'].get('run_date', 'unknown date')
+    nb = data['results_base']
+    nb_fund = nb['Fund'].astype(float)
+    app_fund = ours['stats'][nb_fund.index]
+    gap = (app_fund - nb_fund).abs().max()
+    ok = gap < 1e-9
+    st.markdown(f"""
+<div class="prose">
+<p>This app does not have its own version of the strategy. Its calculations are the functions of our notebook
+(<code>{NOTEBOOK_NAME}</code>), copied into <code>strategy.py</code> without changing a formula, and its data are the
+notebook's own, saved at the end of the run of <b>{run_date}</b>: every company, share price and accounting figure.</p>
+<p>Each time the app starts it reruns our rule and compares the result with the performance table the notebook saved.
+{'<b>They match</b>: the largest difference across the ten measures is ' + f'{gap:.0e}' + ', which is rounding noise.'
+ if ok else '<b>They do not match</b> (largest difference ' + f'{gap:.2e}' + '). Please tell us.'}
+The repository also contains <code>test_consistency.py</code>, which reruns all eleven sensitivity variants of the
+notebook and checks every number.</p>
+<p><b>What you cannot change here, and why.</b> The size band ($0.5–10bn), the liquidity floor, the 90-day reporting
+lag and the sample period are fixed, because changing them needs new downloads from the SEC and Yahoo Finance, which
+take about 35 minutes in the notebook.</p>
+<p><b>Limitations that apply to every version.</b> The universe holds only companies still listed today, so firms
+that were later taken over or went bankrupt never enter the backtest (survivorship bias). This flatters every
+version against the ETFs, but not against the opportunity set. Dividends are counted before US withholding tax, and
+SEC figures may include later restatements.</p>
+</div>""", unsafe_allow_html=True)
+
+st.divider()
+st.markdown(f'<p class="note">A backtest, not a promise: past results, simulated with free data, do not predict '
+            f'future returns, and nothing here is investment advice. Built by Group AC for 2270 Financial Modeling '
+            f'at Nova SBE, with help from Claude (Anthropic) for the code.'
+            + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + '</p>',
+            unsafe_allow_html=True)
