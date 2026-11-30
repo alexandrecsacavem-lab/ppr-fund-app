@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#1b64be"
+backgroundColor = "#fbf8f3"
+secondaryBackgroundColor = "#f2ede4"
+textColor = "#26231f"
+linkColor = "#1b64be"
+font = "Source Sans 3:https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&display=swap"
+headingFont = "Source Serif 4:https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
+baseRadius = "small"
+
+[theme.sidebar]
+backgroundColor = "#f2ede4"
+
+[client]
+toolbarMode = "minimal"
