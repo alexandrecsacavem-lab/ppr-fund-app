@@ -421,14 +421,67 @@ with tab_holdings:
                 'almost no invested capital.</p>', unsafe_allow_html=True)
 
 with tab_saver:
-    st.markdown('Three savers each put **€2,000 a year** aside, in monthly instalments, from July 2014 to October 2026. '
-                'They pay the same out of their own pocket; only the wrapper and the investment differ.')
-    band = st.radio('Age of the saver', [400, 350, 300], horizontal=True,
+    st.markdown('#### Is this fund for you?')
+    st.markdown('<p class="note">Three questions. Nothing you enter is stored; the answers only decide what this page '
+                'says.</p>', unsafe_allow_html=True)
+    q1, q2, q3 = st.columns(3)
+    horizon = q1.radio('When might you need this money?', ['within 5 years', 'in 5 to 10 years', 'in more than 10 years'],
+                       index=None, key='q_horizon')
+    loss = q2.radio('What is the largest temporary fall you could sit through without selling?',
+                    ['about 10%', 'about 20%', 'about 35%', '50% or more'], index=None, key='q_loss')
+    irs = q3.radio('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], index=None, key='q_irs')
+
+    dd_ours = growth['Our rule'] / growth['Our rule'].cummax().clip(lower=1) - 1
+    worst_fall, worst_month = dd_ours.min(), dd_ours.idxmin()
+    if None in (horizon, loss, irs):
+        st.markdown('<p class="note">Answer all three to see whether the fund fits you.</p>', unsafe_allow_html=True)
+    else:
+        reasons = []
+        if horizon == 'within 5 years':
+            reasons.append('You may need the money within five years. Taking it out of a PPR outside the legal conditions '
+                           'means paying back the tax deductions, plus 10% for each year since you received them, and a '
+                           'higher tax on gains.')
+        elif horizon == 'in 5 to 10 years':
+            reasons.append('The fund is designed for at least ten years: an equity fund can take several years to recover '
+                           'from a fall, and five to ten years leaves little room for that.')
+        if loss in ('about 10%', 'about 20%'):
+            reasons.append(f'You would sell after a fall of {loss[6:]}. In the backtest the fund fell {abs(worst_fall):.0%} '
+                           f'from its peak (to {worst_month:%B %Y}), and the fund is rated 5 of 7 on the EU risk scale: '
+                           f'falls of 35% to 50% are possible in a severe bear market.')
+        if reasons:
+            st.markdown('<div class="state" style="border-left-color:#ec4647"><b>This fund is probably not for you.</b> '
+                        + ' '.join(reasons) + ' A defensive or balanced PPR, with less in shares, suits you better.</div>',
+                        unsafe_allow_html=True)
+        else:
+            text = ('<b>On these answers, the fund fits the saver it was designed for:</b> a long horizon, and the nerve to '
+                    f'hold through falls like the {abs(worst_fall):.0%} drop of {worst_month:%B %Y}.')
+            if loss == 'about 35%':
+                text += ' Your limit is close to that worst fall, so be honest with yourself about how it would feel.'
+            if irs == 'no':
+                text += (' Without Portuguese income tax you cannot use the 20% deduction, so saver A below gets no refunds: '
+                         'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
+            st.markdown(f'<div class="state" style="border-left-color:#00b894">{text}</div>', unsafe_allow_html=True)
+
+    st.markdown('#### What a saver ends up with')
+    s1, s2 = st.columns(2)
+    yearly = s1.slider('Paid in each year', 500, 5000, step=100, value=S.PPR_CONTRIBUTION, format='€%d',
+                       key='yearly', help='Paid in twelve monthly instalments.')
+    band = s2.radio('Age of the saver', [400, 350, 300], horizontal=True,
                     format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
                     help='The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
-    path_a, a = S.saver(returns['Your version'], deduction=S.PPR_DEDUCTION, cap=band, exit_tax=S.TAX_PPR_EXIT)
-    path_b, b = S.saver(returns['Your version'])
-    path_c, c = S.saver(returns['Market (IJH+IJR)'])
+    deduct = 0.0 if irs == 'no' else S.PPR_DEDUCTION
+    refund = min(deduct * yearly, band)
+    st.markdown(f'<p class="note">Age only changes the cap on the tax deduction, so it affects saver A only. At '
+                f'€{yearly:,} a year, saver A gets <b>€{refund:,.0f}</b> back each year'
+                + (' (no IRS, so no deduction).' if irs == 'no' else
+                   f' ({refund / yearly:.0%} of what they pay in{", capped for this age" if refund < deduct * yearly else ""}).')
+                + '</p>', unsafe_allow_html=True)
+
+    st.markdown(f'Three savers each put **€{yearly:,} a year** aside, in monthly instalments, from July 2014 to October 2026. '
+                'They pay the same out of their own pocket; only the wrapper and the investment differ.')
+    path_a, a = S.saver(returns['Your version'], deduction=deduct, cap=band, exit_tax=S.TAX_PPR_EXIT, yearly=yearly)
+    path_b, b = S.saver(returns['Your version'], yearly=yearly)
+    path_c, c = S.saver(returns['Market (IJH+IJR)'], yearly=yearly)
     who = 'Our fund' if is_base else 'Your version'
     savers = pd.DataFrame({f'A. {who} through the PPR': a, f'B. {who}, ordinary account': b, 'C. ETFs, ordinary account': c})
     savers.loc['Wealth per euro paid in'] = savers.loc['Wealth after tax'] / savers.loc['Paid in by the saver']
@@ -436,12 +489,12 @@ with tab_saver:
                                              for i, v in col.items()]).set_axis(savers.index)
     st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
     st.markdown(f"<div class='prose'><p>The PPR adds <b>€{a['Wealth after tax'] - b['Wealth after tax']:,.0f}</b> on the "
-                f"same investment: the tax refunds are reinvested, and gains are taxed at 8% instead of 28%. "
-                f"Against the ETFs in an ordinary account, saver A ends "
+                f"same investment: {'the tax refunds are reinvested, and ' if deduct else ''}gains are taxed at 8% instead "
+                f"of 28%. Against the ETFs in an ordinary account, saver A ends "
                 f"<b>€{a['Wealth after tax'] - c['Wealth after tax']:,.0f}</b> ahead. The illustration assumes the "
-                f"saver pays enough tax to use the full deduction and redeems under the legal conditions; US-listed "
-                f"ETFs such as IJH and IJR stand in for the UCITS equivalents an EU saver would actually buy.</p></div>",
-                unsafe_allow_html=True)
+                f"saver redeems everything in October 2026 under the legal conditions (for example retirement); a younger "
+                f"saver could not yet do so without penalty. US-listed ETFs such as IJH and IJR stand in for the UCITS "
+                f"equivalents an EU saver would actually buy.</p></div>", unsafe_allow_html=True)
 
 with tab_check:
     run_date = data['meta'].get('run_date', 'unknown date')
