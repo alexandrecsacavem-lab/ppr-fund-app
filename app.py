@@ -202,23 +202,18 @@ _dd = _g / _g.cummax().clip(lower=1) - 1
 _sizes = data['signals'].groupby('formation').size()
 _, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_tax=S.TAX_PPR_EXIT)
 _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
-_stack_years = [2014, 2018, 2022]                                    # one stack every four Junes, then today
-_stack_vals = [1.0] + [_g.loc[f'{y}-06'].iloc[-1] for y in _stack_years[1:]] + [_g.iloc[-1]]
 if HERO_ON:
     hero.render(
         beats=[
-            (0.0, 1.0, '<span class="big">€1</span>invested in June 2014.'),
-            (1.1, 2.9, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
-                       f'against their industry peers, and buys the 40 with the strongest cash flow, organic growth and '
-                       f'returns on capital.'),
-            (3.0, 4.4, f'Falls happen: in {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak. '
-                       f'Holding on through them is what a long horizon is for.'),
-            (4.5, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
-                      f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'),
+            (-1.0, 1.6, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
+            (1.7, 3.1, 'US small and mid caps.',
+             f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.'),
+            (3.2, 4.5, 'Chosen on quality, <em>every June</em>.',
+             'Ranked on free cash flow, organic growth and return on capital.'),
+            (4.6, 99, f'<em>€1 → €{_g.iloc[-1]:.2f}</em>',
+             f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.'),
         ],
-        labels=[(0.8 + 0.8 * i, label, f'€{v:.2f}') for i, (label, v) in
-                enumerate(zip(['June 2014', 'June 2018', 'June 2022', f'{_g.index[-1]:%b %Y}'], _stack_vals))],
-        note='Illustration: stacks not to scale')
+        years=[(0.6, '2014'), (1.4, '2018'), (2.2, '2022'), (3.0, f'{_g.index[-1]:%Y}')])
 
 # --- Masthead ---------------------------------------------------------------------------------------------
 st.markdown('<div class="kicker"><span class="chip">PPR</span>Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)

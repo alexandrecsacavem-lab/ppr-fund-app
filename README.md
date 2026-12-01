@@ -29,9 +29,10 @@ For the same reason, the size band, liquidity floor, reporting lag and sample pe
 
 ## Opening animation
 
-The page opens with a short scroll-controlled animation: the frames of an AI-generated video (`static/hero/`) follow
-the reader's scrolling, text with the base-case numbers appears above the coins, and each stack is labelled with a year and the fund's value
-(`hero.py`). The video's grey background was replaced frame by frame with the page colour, so it blends in. The stacks are an illustration, not to scale. Static file serving is switched on in `.streamlit/config.toml`.
+The page opens with a scroll-controlled animation (`hero.py`): the frames of an AI-generated video (`static/hero/`,
+background replaced frame by frame with the page colour) follow the reader's scrolling, eased so they glide, while a
+short summary of the fund fades in and out on the left. The animation is pinned natively by the browser (the
+component's iframe is made sticky), so it does not shake. Static file serving is switched on in `.streamlit/config.toml`.
 
 ## Run it locally
 
