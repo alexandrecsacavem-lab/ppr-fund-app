@@ -188,17 +188,22 @@ _dd = _g / _g.cummax().clip(lower=1) - 1
 _sizes = data['signals'].groupby('formation').size()
 _, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_tax=S.TAX_PPR_EXIT)
 _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
-hero.render([
-    (0.0, 0.7, '<span class="big">€1</span>invested in June 2014.'),
-    (0.8, 2.7, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
-               f'against their industry peers…'),
-    (2.75, 3.6, '…and buys the 40 with the strongest cash flow, organic growth and returns on capital, at equal weights.'),
-    (3.65, 4.6, f'Falls happen. In {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak.'),
-    (4.65, 5.8, 'Holding on through them is what a long horizon is for.'),
-    (5.9, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
-              f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'
-              f'<span class="small">Keep scrolling to change the rule and see what would have happened.</span>'),
-], note='Illustration: the coins are not to scale.')
+_stack_years = [2014, 2017, 2020, 2023]                              # one stack every three Junes, then today
+_stack_vals = [1.0] + [_g.loc[f'{y}-06'].iloc[-1] for y in _stack_years[1:]] + [_g.iloc[-1]]
+hero.render(
+    beats=[
+        (0.0, 0.9, '<span class="big">€1</span>invested in June 2014.'),
+        (1.0, 2.6, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
+                   f'against their industry peers, and buys the 40 with the strongest cash flow, organic growth and '
+                   f'returns on capital.'),
+        (2.7, 4.3, f'Falls happen: in {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak. '
+                   f'Holding on through them is what a long horizon is for.'),
+        (4.4, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
+                  f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'),
+    ],
+    labels=[(0.4 + 0.5 * i, label, f'€{v:.2f}') for i, (label, v) in
+            enumerate(zip(['June 2014', 'June 2017', 'June 2020', 'June 2023', f'{_g.index[-1]:%b %Y}'], _stack_vals))],
+    note='Illustration: stacks not to scale')
 
 # --- Masthead ---------------------------------------------------------------------------------------------
 st.markdown('<div class="kicker">Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
