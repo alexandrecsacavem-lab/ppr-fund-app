@@ -127,6 +127,37 @@ function cleanup() {{
 window.addEventListener('pagehide', cleanup); window.addEventListener('unload', cleanup);
 
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// --- count-up of the headline figures further down the page (€4.40 etc.), once, the first time they are seen ---
+if (host && !reduced) {{
+  try {{
+    const doc = host.document, seen = new WeakSet();
+    const fmt = v => '€' + v.toFixed(2);
+    const io = new host.IntersectionObserver(entries => {{
+      for (const e of entries) {{
+        if (!e.isIntersecting) continue;
+        io.unobserve(e.target);
+        const el = e.target, end = parseFloat(el.dataset.end), t0 = performance.now(), dur = 1200;
+        (function step() {{
+          const k = Math.min(1, (performance.now() - t0) / dur), ease = 1 - Math.pow(1 - k, 3);
+          el.textContent = fmt(1 + (end - 1) * ease);
+          if (k < 1) requestAnimationFrame(step); else host.__pprCounted = true;
+        }})();
+      }}
+    }}, {{threshold: 0.8}});
+    const watch = setInterval(() => {{
+      if (host.__pprCounted) {{ clearInterval(watch); return; }}
+      for (const el of doc.querySelectorAll('.ledger-fig .big')) {{
+        if (seen.has(el)) continue;
+        const v = parseFloat(el.textContent.replace(/[^0-9.]/g, ''));
+        if (!(v > 1)) continue;
+        seen.add(el); el.dataset.end = v; el.textContent = fmt(1);    // start from €1.00 until it scrolls into view
+        io.observe(el);
+      }}
+    }}, 200);
+  }} catch (e) {{}}
+}}
+
 layout();
 window.addEventListener('resize', layout);
 if (host) {{ try {{ host.addEventListener('resize', layout); }} catch (e) {{}} }}
