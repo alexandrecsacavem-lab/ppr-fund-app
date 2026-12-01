@@ -14,11 +14,13 @@ import streamlit as st
 import importlib
 
 import hero
+import hero_code
 import strategy as S
 
 importlib.reload(hero)          # Streamlit Cloud can keep an old copy of hero.py after an update
+importlib.reload(hero_code)
 
-HERO_ON = True      # opening animation at the top of the page
+HERO = 'code'       # opening animation: 'code' (coins drawn from the data), 'video' (the AI-generated video) or None
 REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
 NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
 
@@ -227,16 +229,26 @@ st.markdown(
     'on the left and see what would have happened.</p>', unsafe_allow_html=True)
 
 # --- Opening animation, right after the introduction -------------------------------------------------
-if HERO_ON:
+_last_beat = (f'€1 <em>→</em> €{_g.iloc[-1]:.2f}', f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.')
+_picked = (f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.')
+if HERO == 'code':
+    hero_code.render(
+        beats=[
+            (-1.0, 1.15, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
+            (1.25, 2.4, 'US <em>small and mid</em> caps.', _picked),
+            (2.5, 3.6, 'Chosen on quality, <em>every June</em>.',
+             'Ranked on free cash flow, organic growth and return on capital.'),
+            (3.7, 99, *_last_beat),
+        ],
+        growth=_g)
+elif HERO == 'video':
     hero.render(
         beats=[
             (-1.0, 1.2, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
-            (1.3, 2.5, 'US <em>small and mid</em> caps.',
-             f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.'),
+            (1.3, 2.5, 'US <em>small and mid</em> caps.', _picked),
             (2.6, 3.9, 'Chosen on quality, <em>every June</em>.',
              'Ranked on free cash flow, organic growth and return on capital.'),
-            (4.0, 99, f'€1 <em>→</em> €{_g.iloc[-1]:.2f}',
-             f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.'),
+            (4.0, 99, *_last_beat),
         ],
         years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
 

@@ -29,10 +29,16 @@ For the same reason, the size band, liquidity floor, reporting lag and sample pe
 
 ## Opening animation
 
-The page opens with a scroll-controlled animation (`hero.py`): the frames of an AI-generated video (`static/hero/`,
-background replaced frame by frame with the page colour) follow the reader's scrolling, eased so they glide, while a
-short summary of the fund fades in and out on the left. The animation is pinned natively by the browser (the
-component's iframe is made sticky), so it does not shake. Static file serving is switched on in `.streamlit/config.toml`.
+The page opens with a scroll-controlled animation drawn in code (`hero_code.py`): thirteen stacks of coins rise, one
+for each June from 2014 to 2025 plus October 2026, each as tall as the value of €1 in the base case at that date
+(one coin = €0.05), and a line then traces the month-by-month value across their tops. It is drawn on a canvas from
+the same data as the rest of the page, so it always matches the notebook. A short summary of the fund fades in and
+out on the left. The animation is pinned natively by the browser (the component's iframe is made sticky), so it does
+not shake.
+
+An earlier version used the frames of an AI-generated video instead (`hero.py`, frames in `static/hero/`). It is kept:
+set `HERO = 'video'` at the top of `app.py` to use it, or `HERO = None` for no animation. Static file serving, which
+the video version needs, is switched on in `.streamlit/config.toml`.
 
 ## Run it locally
 
