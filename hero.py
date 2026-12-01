@@ -24,9 +24,9 @@ def render(beats, labels, note):
                           'track': TRACK_HEIGHT})
     html = f"""
 <!doctype html><html><head>
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  html, body {{ margin: 0; padding: 0; background: #fbf8f3; overflow: hidden; }}
+  html, body {{ margin: 0; padding: 0; background: #2B2D31; overflow: hidden; }}
   #track {{ position: relative; height: {TRACK_HEIGHT}px; }}
   #stage {{ position: absolute; top: 0; left: 0; right: 0; height: 620px; will-change: transform; }}
   canvas {{ position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -38,24 +38,24 @@ def render(beats, labels, note):
                         linear-gradient(to bottom, transparent 0, #000 10%, #000 88%, transparent 100%); }}
   #frame {{ position: absolute; }}                          /* the area of the picture itself, for placing text */
   #frame {{ font-size: 16px; }}                               /* set from the picture's width in resize() */
-  .beat {{ position: absolute; left: 5%; top: 5.5%; max-width: 60%; color: #26231f;
-           font-family: 'Source Sans 3', sans-serif; font-size: 1.1em; line-height: 1.45;
+  .beat {{ position: absolute; left: 5%; top: 5.5%; max-width: 60%; color: #FFFFFF;
+           font-family: 'Inter', sans-serif; font-size: 1.1em; line-height: 1.45;
            opacity: 0; transform: translateY(8px); transition: opacity 0.4s ease, transform 0.4s ease; }}
   .beat.on {{ opacity: 1; transform: none; }}
-  .beat .big {{ font-family: 'Source Serif 4', Georgia, serif; font-size: 2.4em; line-height: 1.1;
+  .beat .big {{ font-family: 'Inter Tight', sans-serif; font-weight: 700; letter-spacing: -0.02em; color: #FFC93C; font-size: 2.4em; line-height: 1.1;
                 font-variant-numeric: tabular-nums; display: block; margin-bottom: 0.25rem; }}
-  .beat .small {{ display: block; font-size: 0.8em; color: #6b665e; margin-top: 0.45em; }}
+  .beat .small {{ display: block; font-size: 0.8em; color: #9A9CA1; margin-top: 0.45em; }}
   .label {{ position: absolute; top: {LABEL_Y}%; transform: translate(-50%, 6px); text-align: center;
-            font-family: 'Source Sans 3', sans-serif; color: #26231f; opacity: 0; white-space: nowrap;
+            font-family: 'Inter', sans-serif; color: #FFFFFF; opacity: 0; white-space: nowrap;
             transition: opacity 0.4s ease, transform 0.4s ease; font-variant-numeric: tabular-nums; }}
   .label.on {{ opacity: 1; transform: translate(-50%, 0); }}
-  .label .yr {{ display: block; font-size: 0.72em; letter-spacing: 0.08em; color: #6b665e; }}
+  .label .yr {{ display: block; font-size: 0.72em; letter-spacing: 0.08em; color: #9A9CA1; }}
   .label .short {{ display: none; }}
   .label .val {{ display: block; font-size: 0.95em; font-weight: 600; }}
-  #hint {{ position: absolute; left: 5%; top: 6%; margin-top: 5.2rem; font-family: 'Source Sans 3', sans-serif;
-           font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: #6b665e; transition: opacity 0.4s; }}
-  #note {{ position: absolute; right: 3%; top: 4%; font-family: 'Source Sans 3', sans-serif; font-size: 0.72rem;
-           color: rgba(38, 35, 31, 0.55); }}
+  #hint {{ position: absolute; left: 5%; top: 6%; margin-top: 5.2rem; font-family: 'Inter', sans-serif;
+           font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: #9A9CA1; transition: opacity 0.4s; }}
+  #note {{ position: absolute; right: 3%; top: 4%; font-family: 'Inter', sans-serif; font-size: 0.72rem;
+           color: rgba(217, 218, 220, 0.55); }}
   /* Phones: the picture on top, the text underneath it */
   .narrow .beat {{ top: calc(100% + 26px); left: 0; right: 0; max-width: none; font-size: 1rem; }}
   .narrow .beat .big {{ font-size: 1.9rem; }}

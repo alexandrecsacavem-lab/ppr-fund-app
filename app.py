@@ -11,9 +11,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import importlib
+
 import hero
 import strategy as S
 
+importlib.reload(hero)          # Streamlit Cloud can keep an old copy of hero.py after an update
+
+HERO_ON = False     # opening animation: off until the video in the new colours is ready
 REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
 NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
 
@@ -21,9 +26,12 @@ st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', la
                    initial_sidebar_state='auto')
 
 # --- Look and feel ----------------------------------------------------------------------------------------
-INK, MUTED, RULE, PAPER = '#26231f', '#6b665e', '#e4ddd1', '#fbf8f3'
-COLORS = {'Your version': '#257de0', 'Opportunity set': '#f47230', 'Market (IJH+IJR)': '#00b894',
-          'Our rule': '#6b665e'}
+# Palette: charcoal #2B2D31, silver #D9DADC, yellow #FFC93C
+INK, MUTED, RULE, PAPER = '#F2F2F3', '#9A9CA1', '#3E4147', '#2B2D31'
+YELLOW, SILVER, CHARCOAL = '#FFC93C', '#D9DADC', '#2B2D31'
+HEAD_FONT, BODY_FONT = 'Inter Tight', 'Inter'
+COLORS = {'Your version': YELLOW, 'Opportunity set': '#8B8E94', 'Market (IJH+IJR)': SILVER,
+          'Our rule': '#C9A13A'}
 INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Durbl': 'Consumer durables',
             'Enrgy': 'Energy', 'Hlth': 'Healthcare', 'Manuf': 'Manufacturing', 'NoDur': 'Consumer staples',
             'Other': 'Other', 'Shops': 'Retail & wholesale', 'Telcm': 'Telecoms', 'Utils': 'Utilities'}
@@ -31,13 +39,19 @@ INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Dur
 st.markdown(f"""
 <style>
   .block-container {{ padding-top: 4.5rem; max-width: 1180px; }}
+  h1.headline {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+                 line-height: 1.05; letter-spacing: -0.03em; color: #FFFFFF; max-width: 52rem; margin: 0.4rem 0 1rem 0; }}
+  h1.headline mark {{ background: {YELLOW}; color: {CHARCOAL}; padding: 0 0.12em; border-radius: 0.18em; }}
+  h1, h2, h3, h4 {{ font-family: '{HEAD_FONT}', sans-serif !important; letter-spacing: -0.01em; }}
+  .chip {{ display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; color: {CHARCOAL};
+           background: {SILVER}; border-radius: 99px; padding: 0.1rem 0.55rem; margin-right: 0.6rem; }}
   .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
-  .dek {{ font-size: 1.08rem; color: {INK}; max-width: 46rem; line-height: 1.55; }}
+  .dek {{ font-size: 1.08rem; color: {SILVER}; max-width: 46rem; line-height: 1.55; }}
   .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
   .state {{ border-left: 3px solid {COLORS['Your version']}; padding: 0.35rem 0 0.35rem 0.8rem; margin: 0.8rem 0 1.2rem 0; max-width: 46rem; }}
   .ledger-fig {{ border-top: 1px solid {INK}; padding-top: 0.5rem; }}
   .ledger-fig .who {{ font-size: 0.85rem; color: {MUTED}; }}
-  .ledger-fig .big {{ font-family: 'Source Serif 4', Georgia, serif; font-size: 2.1rem; line-height: 1.15; font-variant-numeric: tabular-nums; }}
+  .ledger-fig .big {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; font-size: 2.3rem; line-height: 1.15; font-variant-numeric: tabular-nums; }}
   .ledger-fig {{ margin-bottom: 1.4rem; }}
   .ledger-fig .small {{ font-size: 0.9rem; color: {MUTED}; font-variant-numeric: tabular-nums; }}
   .swatch {{ display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }}
@@ -190,24 +204,26 @@ _, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_t
 _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
 _stack_years = [2014, 2017, 2020, 2023]                              # one stack every three Junes, then today
 _stack_vals = [1.0] + [_g.loc[f'{y}-06'].iloc[-1] for y in _stack_years[1:]] + [_g.iloc[-1]]
-hero.render(
-    beats=[
-        (0.0, 0.9, '<span class="big">€1</span>invested in June 2014.'),
-        (1.0, 2.6, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
-                   f'against their industry peers, and buys the 40 with the strongest cash flow, organic growth and '
-                   f'returns on capital.'),
-        (2.7, 4.3, f'Falls happen: in {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak. '
-                   f'Holding on through them is what a long horizon is for.'),
-        (4.4, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
-                  f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'),
-    ],
-    labels=[(0.4 + 0.5 * i, label, f'€{v:.2f}') for i, (label, v) in
-            enumerate(zip(['June 2014', 'June 2017', 'June 2020', 'June 2023', f'{_g.index[-1]:%b %Y}'], _stack_vals))],
-    note='Illustration: stacks not to scale')
+if HERO_ON:
+    hero.render(
+        beats=[
+            (0.0, 0.9, '<span class="big">€1</span>invested in June 2014.'),
+            (1.0, 2.6, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
+                       f'against their industry peers, and buys the 40 with the strongest cash flow, organic growth and '
+                       f'returns on capital.'),
+            (2.7, 4.3, f'Falls happen: in {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak. '
+                       f'Holding on through them is what a long horizon is for.'),
+            (4.4, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
+                      f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'),
+        ],
+        labels=[(0.4 + 0.5 * i, label, f'€{v:.2f}') for i, (label, v) in
+                enumerate(zip(['June 2014', 'June 2017', 'June 2020', 'June 2023', f'{_g.index[-1]:%b %Y}'], _stack_vals))],
+        note='Illustration: stacks not to scale')
 
 # --- Masthead ---------------------------------------------------------------------------------------------
-st.markdown('<div class="kicker">Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
-st.title('A quality small & mid-cap fund for Portuguese retirement savers')
+st.markdown('<div class="kicker"><span class="chip">PPR</span>Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
+st.markdown('<h1 class="headline">A <mark>quality</mark> small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
+            unsafe_allow_html=True)
 st.markdown(
     '<p class="dek">Every June the fund ranks US companies worth $0.5–10bn against their industry peers on '
     'free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality gates, '
@@ -284,10 +300,10 @@ def style(chart, height=360):
     return (chart.properties(height=height, background=PAPER, padding={'left': 5, 'top': 5, 'right': 60, 'bottom': 5})
             .configure_view(stroke=None)
             .configure_axis(labelColor=MUTED, titleColor=MUTED, gridColor=RULE, domainColor=RULE, tickColor=RULE,
-                            labelFont='Source Sans 3', titleFont='Source Sans 3', labelFontSize=12, titleFontWeight='normal')
-            .configure_legend(labelColor=INK, labelFont='Source Sans 3', labelFontSize=12, orient='top', title=None,
+                            labelFont=BODY_FONT, titleFont=BODY_FONT, labelFontSize=12, titleFontWeight='normal')
+            .configure_legend(labelColor=INK, labelFont=BODY_FONT, labelFontSize=12, orient='top', title=None,
                               symbolType='stroke', symbolStrokeWidth=3)
-            .configure_text(font='Source Sans 3'))
+            .configure_text(font=BODY_FONT))
 
 
 def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
@@ -410,7 +426,7 @@ with tab_years:
     bars = alt.Chart(diff).mark_bar(cornerRadiusEnd=3, size=28).encode(
         x=alt.X('year:O', title=None, axis=alt.Axis(labelAngle=0)),
         y=alt.Y('gap:Q', title='ahead of the market (percentage points)', axis=alt.Axis(format='+.0%')),
-        color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=['#257de0', '#ec4647']), legend=None),
+        color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[YELLOW, '#6E7178']), legend=None),
         tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
     zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=INK, strokeWidth=1).encode(y='y:Q')
     ahead = int((diff['gap'] > 0).sum())
@@ -484,7 +500,7 @@ with tab_saver:
                            f'from its peak (to {worst_month:%B %Y}), and the fund is rated 5 of 7 on the EU risk scale: '
                            f'falls of 35% to 50% are possible in a severe bear market.')
         if reasons:
-            st.markdown('<div class="state" style="border-left-color:#ec4647"><b>This fund is probably not for you.</b> '
+            st.markdown('<div class="state" style="border-left-color:#E8705F"><b>This fund is probably not for you.</b> '
                         + ' '.join(reasons) + ' A defensive or balanced PPR, with less in shares, suits you better.</div>',
                         unsafe_allow_html=True)
         else:
@@ -495,7 +511,7 @@ with tab_saver:
             if irs == 'no':
                 text += (' Without Portuguese income tax you cannot use the 20% deduction, so saver A below gets no refunds: '
                          'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
-            st.markdown(f'<div class="state" style="border-left-color:#00b894">{text}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="state" style="border-left-color:#FFC93C">{text}</div>', unsafe_allow_html=True)
 
     st.markdown('#### What a saver ends up with')
     s1, s2 = st.columns(2)
