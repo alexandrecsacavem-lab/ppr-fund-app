@@ -223,11 +223,11 @@ if HERO_ON:
     hero.render(
         beats=[
             (-1.0, 1.2, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
-            (1.3, 2.5, 'US small and mid caps.',
+            (1.3, 2.5, 'US <em>small and mid</em> caps.',
              f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.'),
             (2.6, 3.9, 'Chosen on quality, <em>every June</em>.',
              'Ranked on free cash flow, organic growth and return on capital.'),
-            (4.0, 99, f'<em>€1 → €{_g.iloc[-1]:.2f}</em>',
+            (4.0, 99, f'€1 <em>→</em> €{_g.iloc[-1]:.2f}',
              f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.'),
         ],
         years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
