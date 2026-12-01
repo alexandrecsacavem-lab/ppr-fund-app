@@ -3,7 +3,7 @@ Scroll-controlled opening animation.
 
 The frames of the coin video (static/hero/f001.webp ... f141.webp) are drawn on a canvas, and the frame shown follows
 the reader's scrolling. Lines of text appear in the empty space above the coins, and a year with the fund's value
-appears under each stack as it rises. The picture's edges fade into the page, so it does not sit in a box.
+appears under each stack as it rises. The video's background was replaced, frame by frame, with the page colour (#2B2D31), so it does not sit in a box.
 
 Streamlit shows custom HTML inside an iframe, so the script measures the iframe's position in the app page
 (window.frameElement) to know how far the reader has scrolled. If that is not possible, the animation plays once.
@@ -11,10 +11,10 @@ Streamlit shows custom HTML inside an iframe, so the script measures the iframe'
 import json
 import streamlit.components.v1 as components
 
-N_FRAMES, FPS = 141, 24                # frames 1-141 of the video (it is cut before an arrow tip appears)
+N_FRAMES, FPS = 161, 24                # frames 1-161 of the video (it ends once the line is drawn)
 TRACK_HEIGHT = 2300                    # px of scrolling over which the animation plays
-STACK_X = [33.2, 45.9, 58.4, 71.5, 84.5]   # centre of each coin stack, % of the video's width
-LABEL_Y = 87.5                         # top of the year labels, % of the video's height (just under the stacks)
+STACK_X = [39.8, 54.1, 68.5, 82.6]    # centre of each coin stack, % of the video's width
+LABEL_Y = 91                           # top of the year labels, % of the video's height (just under the stacks)
 
 
 def render(beats, labels, note):
@@ -31,11 +31,11 @@ def render(beats, labels, note):
   #stage {{ position: absolute; top: 0; left: 0; right: 0; height: 620px; will-change: transform; }}
   canvas {{ position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             /* fade every edge of the picture into the page */
-            -webkit-mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%),
-                                linear-gradient(to bottom, transparent 0, #000 10%, #000 88%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to right, transparent 0, #000 3%, #000 97%, transparent 100%),
+                                linear-gradient(to bottom, transparent 0, #000 3%, #000 97%, transparent 100%);
             -webkit-mask-composite: source-in; mask-composite: intersect;
-            mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%),
-                        linear-gradient(to bottom, transparent 0, #000 10%, #000 88%, transparent 100%); }}
+            mask-image: linear-gradient(to right, transparent 0, #000 3%, #000 97%, transparent 100%),
+                        linear-gradient(to bottom, transparent 0, #000 3%, #000 97%, transparent 100%); }}
   #frame {{ position: absolute; }}                          /* the area of the picture itself, for placing text */
   #frame {{ font-size: 16px; }}                               /* set from the picture's width in resize() */
   .beat {{ position: absolute; left: 5%; top: 5.5%; max-width: 60%; color: #FFFFFF;
