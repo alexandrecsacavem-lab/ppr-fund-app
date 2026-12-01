@@ -1,7 +1,7 @@
 """
 Scroll-controlled opening animation.
 
-The frames of the coin video (static/hero/f001.webp ... f161.webp, background replaced with the page colour) are
+The frames of the coin video (static/hero/f001.webp ... f139.webp, coins tinted to the brand yellow and background replaced with the page colour) are
 drawn on a canvas; the frame shown follows the reader's scrolling, eased so it glides rather than jumps. Short lines
 summarising the fund fade in and out on the left as the stacks rise.
 
@@ -12,10 +12,10 @@ box. If the page cannot be reached, the animation simply plays once.
 import json
 import streamlit.components.v1 as components
 
-N_FRAMES, FPS = 161, 24                # frames 1-161 of the video (it ends once the line is drawn)
+N_FRAMES, FPS = 139, 24                # frames 1-139 of the video (it ends once the line is drawn)
 TRACK = 2000                           # px of scrolling over which the animation plays
-STACK_X = [39.8, 54.1, 68.5, 82.6]     # centre of each coin stack, % of the video's width
-AXIS_Y = 91                            # top of the year labels, % of the video's height (just under the stacks)
+STACK_X = [43.2, 58.2, 73.2, 88.2]     # centre of each coin stack, % of the video's width
+AXIS_Y = 92                            # top of the year labels, % of the video's height (just under the stacks)
 
 
 def render(beats, years):
@@ -30,7 +30,7 @@ def render(beats, years):
   #stage {{ position: relative; width: 100%; height: 100%; }}
   canvas {{ position: absolute; top: 0; left: 0; width: 100%; }}
   #frame {{ position: absolute; top: 0; }}                  /* the area of the picture, for placing text */
-  .beat {{ position: absolute; left: 2%; top: 50%; width: 34%; opacity: 0; will-change: opacity, transform; }}
+  .beat {{ position: absolute; left: 1%; top: 46%; width: 33%; opacity: 0; will-change: opacity, transform; }}
   .beat h2 {{ margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 700; color: #FFFFFF;
               font-size: 2.35em; line-height: 1.06; letter-spacing: -0.025em; }}
   .beat h2 em {{ font-style: normal; color: #FFC93C; }}

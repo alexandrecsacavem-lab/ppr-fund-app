@@ -219,15 +219,15 @@ st.markdown(
 if HERO_ON:
     hero.render(
         beats=[
-            (-1.0, 1.6, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
-            (1.7, 3.1, 'US small and mid caps.',
+            (-1.0, 1.2, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
+            (1.3, 2.5, 'US small and mid caps.',
              f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.'),
-            (3.2, 4.5, 'Chosen on quality, <em>every June</em>.',
+            (2.6, 3.9, 'Chosen on quality, <em>every June</em>.',
              'Ranked on free cash flow, organic growth and return on capital.'),
-            (4.6, 99, f'<em>€1 → €{_g.iloc[-1]:.2f}</em>',
+            (4.0, 99, f'<em>€1 → €{_g.iloc[-1]:.2f}</em>',
              f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.'),
         ],
-        years=[(0.6, '2014'), (1.4, '2018'), (2.2, '2022'), (3.0, f'{_g.index[-1]:%Y}')])
+        years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
 
 
 if is_base:
