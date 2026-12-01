@@ -31,7 +31,7 @@ INK, MUTED, RULE, PAPER = '#F2F2F3', '#9A9CA1', '#3E4147', '#2B2D31'
 YELLOW, SILVER, CHARCOAL = '#FFC93C', '#D9DADC', '#2B2D31'
 HEAD_FONT, BODY_FONT = 'Inter Tight', 'Inter'
 COLORS = {'Your version': YELLOW, 'Opportunity set': '#8B8E94', 'Market (IJH+IJR)': SILVER,
-          'Our rule': '#C9A13A'}
+          'Base case': '#C9A13A'}
 INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Durbl': 'Consumer durables',
             'Enrgy': 'Energy', 'Hlth': 'Healthcare', 'Manuf': 'Manufacturing', 'NoDur': 'Consumer staples',
             'Other': 'Other', 'Shops': 'Retail & wholesale', 'Telcm': 'Telecoms', 'Utils': 'Utilities'}
@@ -45,6 +45,11 @@ st.markdown(f"""
   h1, h2, h3, h4 {{ font-family: '{HEAD_FONT}', sans-serif !important; letter-spacing: -0.01em; }}
   .chip {{ display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; color: {CHARCOAL};
            background: {SILVER}; border-radius: 99px; padding: 0.1rem 0.55rem; margin-right: 0.6rem; }}
+  .side-title {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: 1.15rem; color: #FFFFFF;
+                 letter-spacing: -0.01em; }}
+  .side-sub {{ font-size: 0.8rem; color: {MUTED}; margin: 0.15rem 0 0.4rem 0; }}
+  .side-label {{ font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: {MUTED};
+                 border-top: 1px solid {RULE}; padding-top: 1rem; margin-top: 0.6rem; }}
   .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
   .dek {{ font-size: 1.08rem; color: {SILVER}; max-width: 46rem; line-height: 1.55; }}
   .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
@@ -115,42 +120,40 @@ def reset():
 
 
 pct = lambda bp: f'{bp / 100:.2f}%'
+at_base = {k: st.session_state[k] for k in BASE} == BASE
 with st.sidebar:
-    st.markdown('### Change the rule')
-    st.markdown(f'<p class="note">Everything starts at the rule we froze on 28 November 2026. '
-                f'Change anything and the whole backtest reruns: selection, trading, costs and euros.</p>',
-                unsafe_allow_html=True)
-    st.button('Back to our rule', on_click=reset, width='stretch')
+    st.markdown('<div class="side-title">Strategy settings</div>'
+                '<div class="side-sub">Base case · frozen 28 Nov 2026</div>', unsafe_allow_html=True)
+    st.button('Reset to base case', on_click=reset, width='stretch', disabled=at_base)
 
-    st.markdown('**How companies are scored**')
-    st.caption('Each company is ranked against its own industry on these measures. The weights are rescaled to add up to 100%.')
-    st.slider('Free-cash-flow yield', 0, 100, step=5, key='w_fcf')
-    st.slider('Organic revenue growth', 0, 100, step=5, key='w_growth')
-    st.slider('Return on invested capital', 0, 100, step=5, key='w_roic')
-    st.slider('Low debt (net debt / EBITDA)', 0, 100, step=5, key='w_debt',
-              help='Not in our rule: debt is only a gate (at most 3x EBITDA). Our earlier draft gave it 10%.')
+    st.markdown('<div class="side-label">Scoring weights</div>', unsafe_allow_html=True)
+    st.slider('FCF yield', 0, 100, step=5, key='w_fcf', format='%d%%')
+    st.slider('Organic revenue growth', 0, 100, step=5, key='w_growth', format='%d%%')
+    st.slider('Return on invested capital', 0, 100, step=5, key='w_roic', format='%d%%')
+    st.slider('Low leverage (net debt / EBITDA)', 0, 100, step=5, key='w_debt', format='%d%%',
+              help='Not scored in the base case; leverage is a gate (net debt / EBITDA of 3x or less).')
+    st.caption('Percentile ranks within each industry. Weights are normalised to 100%.')
 
-    st.markdown('**Quality gates**')
-    st.radio('Measures based on', [3, 1], key='lookback', horizontal=True,
-             format_func=lambda v: 'three-year averages' if v == 3 else 'last year only')
-    st.slider('Years of positive free cash flow required', 1, 3, key='fcf_years',
+    st.markdown('<div class="side-label">Eligibility</div>', unsafe_allow_html=True)
+    st.radio('Measurement window', [3, 1], key='lookback', horizontal=True,
+             format_func=lambda v: '3-year average' if v == 3 else 'Latest year')
+    st.slider('Years of positive FCF required', 1, 3, key='fcf_years',
               disabled=st.session_state['lookback'] == 1,
-              help='With last-year figures, free cash flow only has to be positive last year.')
-    st.checkbox('Count stock-based pay as a cost in free cash flow', key='sbc')
-    st.checkbox('Exclude AI-exposed industries from June 2023', key='ai',
+              help='With a latest-year window, FCF must be positive in that year.')
+    st.checkbox('Deduct stock-based compensation from FCF', key='sbc')
+    st.checkbox('Exclude AI-exposed sectors (from June 2023)', key='ai',
                 help='IT services, staffing, advertising, consulting, publishing and education.')
 
-    st.markdown('**The portfolio**')
-    st.slider('Number of stocks', 20, 60, step=5, key='n_stocks')
-    st.slider('Most stocks from one industry', 3, 20, key='max_ind')
-    st.caption(f"That caps any industry at {st.session_state['max_ind'] / st.session_state['n_stocks']:.0%} "
-               f"of the fund at each June.")
+    st.markdown('<div class="side-label">Portfolio construction</div>', unsafe_allow_html=True)
+    st.slider('Holdings', 20, 60, step=5, key='n_stocks')
+    st.slider('Maximum holdings per industry', 3, 20, key='max_ind')
+    st.caption(f"Industry cap: {st.session_state['max_ind'] / st.session_state['n_stocks']:.0%} of the portfolio "
+               f"at each rebalance.")
 
-    st.markdown('**Costs and currency**')
-    st.select_slider('Trading cost, per euro bought or sold', options=list(range(0, 105, 5)), key='cost_bp',
-                     format_func=pct)
-    st.select_slider('Management fee, per year', options=list(range(0, 255, 5)), key='fee_bp', format_func=pct)
-    st.toggle('Hedge the dollar into euros', key='hedged')
+    st.markdown('<div class="side-label">Costs and currency</div>', unsafe_allow_html=True)
+    st.select_slider('Transaction cost (per side)', options=list(range(0, 105, 5)), key='cost_bp', format_func=pct)
+    st.select_slider('Management fee (p.a.)', options=list(range(0, 255, 5)), key='fee_bp', format_func=pct)
+    st.toggle('Hedge USD exposure to EUR', key='hedged')
 
 controls = {k: st.session_state[k] for k in BASE}
 is_base = controls == BASE
@@ -159,16 +162,16 @@ mine = run(tuple(controls.items()))
 ours = run(tuple(BASE.items()))
 args = to_args(controls)
 opp = run_opportunity(args['cost'], args['fee'], args['hedged'])
-returns = pd.DataFrame({'Your version': mine['fund_eur'], 'Our rule': ours['fund_eur'],
+returns = pd.DataFrame({'Your version': mine['fund_eur'], 'Base case': ours['fund_eur'],
                         'Opportunity set': opp, 'Market (IJH+IJR)': mine['market_eur']})
-shown = ['Your version', 'Opportunity set', 'Market (IJH+IJR)'] + ([] if is_base else ['Our rule'])
+shown = ['Your version', 'Opportunity set', 'Market (IJH+IJR)'] + ([] if is_base else ['Base case'])
 label = 'our fund' if is_base else 'your version'
 FUND_NAME = 'Our fund' if is_base else 'Your version'               # how the user's line is called on screen
 COLORS['Our fund'] = COLORS['Your version']
 
 
 def describe_changes(c):
-    # Plain-language list of what differs from our rule.
+    # Plain-language list of what differs from the base case.
     out = []
     w = (c['w_fcf'], c['w_growth'], c['w_roic'], c['w_debt'])
     if w != (40, 30, 30, 0) and sum(w) == 0:
@@ -231,13 +234,10 @@ if HERO_ON:
 
 
 if is_base:
-    st.markdown('<div class="state">You are looking at our rule exactly as frozen. These are the numbers in the '
-                'notebook and the prospectus.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="state">Base case: the rule as frozen on 28 November 2026, as reported in the notebook and the prospectus.</div>', unsafe_allow_html=True)
 else:
-    hedge_note = (' With the dollar hedged, the market and the opportunity set are hedged too; our rule stays as '
-                  'frozen, unhedged.' if controls['hedged'] else '')
-    st.markdown(f'<div class="state">Your version: {"; ".join(describe_changes(controls))}. Our rule stays on '
-                f'the charts as a grey dashed line, so you can see what your changes did.{hedge_note}</div>',
+    hedge_note = (' The market and the opportunity set are hedged as well; the base case remains unhedged.' if controls['hedged'] else '')
+    st.markdown(f'<div class="state">Adjusted: {"; ".join(describe_changes(controls))}. The base case is shown as a dashed line.{hedge_note}</div>',
                 unsafe_allow_html=True)
 
 fewest = int(mine['stats']['Fewest stocks held in a June'])
@@ -254,22 +254,22 @@ cols = st.columns(4 if not is_base else 3)
 for col, name in zip(cols, shown):
     r = returns[name]
     cagr = (1 + r).prod() ** (12 / len(r)) - 1
-    who = {'Your version': 'Our fund' if is_base else 'Your version', 'Our rule': 'Our rule',
+    who = {'Your version': 'Our fund' if is_base else 'Your version', 'Base case': 'Base case',
            'Opportunity set': 'Opportunity set (whole universe)',
            'Market (IJH+IJR)': 'Market: S&P 400 + 600 ETFs'}[name]
     col.markdown(f'<div class="ledger-fig"><div class="who"><span class="swatch" style="background:{COLORS[name]}">'
                  f'</span>{who}</div><div class="big">€{growth[name].iloc[-1]:.2f}</div>'
                  f'<div class="small">from €1 · {cagr:.1%} a year</div></div>', unsafe_allow_html=True)
 
-# Live check: our rule, rerun here, must reproduce the performance table the notebook saved
+# Live check: the base case, rerun here, must reproduce the performance table the notebook saved
 nb_fund = data['results_base']['Fund'].astype(float)
 check_gap = (ours['stats'][nb_fund.index] - nb_fund).abs().max()
 run_date = data['meta'].get('run_date', 'an unknown date')
 if check_gap < 1e-9:
-    st.markdown(f'<p class="note" style="margin-top:-0.6rem">Our rule reproduces the notebook exactly: checked each time '
-                f'this page opens, using the data from the notebook run of {run_date}.</p>', unsafe_allow_html=True)
+    st.markdown(f'<p class="note" style="margin-top:-0.6rem">Base case reconciled to the notebook on every load '
+                f'· data from the notebook run of {run_date}</p>', unsafe_allow_html=True)
 else:
-    st.warning(f'Our rule no longer matches the notebook (largest difference {check_gap:.1e}). The figures on this page '
+    st.warning(f'The base case no longer matches the notebook (largest difference {check_gap:.1e}). The figures on this page '
                f'should not be used until this is fixed.')
 
 # Interpretation in words, written from the numbers
@@ -318,7 +318,7 @@ def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
     domain = names
     color = alt.Color('series:N', scale=alt.Scale(domain=domain, range=[COLORS[n] for n in domain]),
                       legend=alt.Legend(title=None))
-    dash = alt.StrokeDash('series:N', scale=alt.Scale(domain=domain, range=[[6, 4] if n == 'Our rule' else [1, 0] for n in domain]),
+    dash = alt.StrokeDash('series:N', scale=alt.Scale(domain=domain, range=[[6, 4] if n == 'Base case' else [1, 0] for n in domain]),
                           legend=None)
     x = alt.X('date:T', title=None, axis=alt.Axis(format='%Y', tickCount=12))
     y = alt.Y('value:Q', title=y_title, axis=alt.Axis(format=fmt), scale=alt.Scale(zero=False))
@@ -462,10 +462,10 @@ with tab_holdings:
         base_held = ours['picks'][ours['picks']['formation'] == june]
         new = set(held['ticker']) - set(base_held['ticker'])
         gone = base_held[~base_held['ticker'].isin(held['ticker'])]
-        view['Compared with our rule'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
-        st.markdown(f'{len(new)} of these are not in our rule\'s portfolio for that June'
+        view['Versus base case'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
+        st.markdown(f'{len(new)} of these are not held in the base case that June'
                     + (f"; it held instead: {', '.join(gone['ticker'])}." if len(gone) else '.'))
-    st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Compared with our rule')), unsafe_allow_html=True)
+    st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Versus base case')), unsafe_allow_html=True)
     st.markdown('<p class="note">Measures are those known on the formation date: three-year averages of the last '
                 'fiscal years, published at least 90 days earlier. A very high ROIC means the company runs on '
                 'almost no invested capital.</p>', unsafe_allow_html=True)
@@ -481,7 +481,7 @@ with tab_saver:
                     ['about 10%', 'about 20%', 'about 35%', '50% or more'], index=None, key='q_loss')
     irs = q3.radio('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], index=None, key='q_irs')
 
-    dd_ours = growth['Our rule'] / growth['Our rule'].cummax().clip(lower=1) - 1
+    dd_ours = growth['Base case'] / growth['Base case'].cummax().clip(lower=1) - 1
     worst_fall, worst_month = dd_ours.min(), dd_ours.idxmin()
     if None in (horizon, loss, irs):
         st.markdown('<p class="note">Answer all three to see whether the fund fits you.</p>', unsafe_allow_html=True)
