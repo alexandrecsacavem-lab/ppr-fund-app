@@ -202,6 +202,20 @@ _dd = _g / _g.cummax().clip(lower=1) - 1
 _sizes = data['signals'].groupby('formation').size()
 _, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_tax=S.TAX_PPR_EXIT)
 _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
+
+
+# --- Masthead ---------------------------------------------------------------------------------------------
+st.markdown('<div class="kicker"><span class="chip">PPR</span>Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
+st.markdown('<h1 class="headline">A <mark>quality</mark> small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
+            unsafe_allow_html=True)
+st.markdown(
+    '<p class="dek">Every June the fund ranks US companies worth $0.5–10bn against their industry peers on '
+    'free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality gates, '
+    'and buys the best 40 at equal weights. It is held through a PPR, so savers get the tax deduction on the way '
+    'in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the rule '
+    'on the left and see what would have happened.</p>', unsafe_allow_html=True)
+
+# --- Opening animation, right after the introduction -------------------------------------------------
 if HERO_ON:
     hero.render(
         beats=[
@@ -215,16 +229,6 @@ if HERO_ON:
         ],
         years=[(0.6, '2014'), (1.4, '2018'), (2.2, '2022'), (3.0, f'{_g.index[-1]:%Y}')])
 
-# --- Masthead ---------------------------------------------------------------------------------------------
-st.markdown('<div class="kicker"><span class="chip">PPR</span>Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
-st.markdown('<h1 class="headline">A <mark>quality</mark> small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
-            unsafe_allow_html=True)
-st.markdown(
-    '<p class="dek">Every June the fund ranks US companies worth $0.5–10bn against their industry peers on '
-    'free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality gates, '
-    'and buys the best 40 at equal weights. It is held through a PPR, so savers get the tax deduction on the way '
-    'in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the rule '
-    'on the left and see what would have happened.</p>', unsafe_allow_html=True)
 
 if is_base:
     st.markdown('<div class="state">You are looking at our rule exactly as frozen. These are the numbers in the '
