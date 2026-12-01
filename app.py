@@ -50,6 +50,14 @@ st.markdown(f"""
   .side-sub {{ font-size: 0.8rem; color: {MUTED}; margin: 0.15rem 0 0.4rem 0; }}
   .side-label {{ font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: {MUTED};
                  border-top: 1px solid {RULE}; padding-top: 1rem; margin-top: 0.6rem; }}
+  /* cards: each section sits on a slightly lighter panel */
+  [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sec-title) {{
+      background: #313338; border: 1px solid #3E4147 !important; border-radius: 14px; padding: 1.5rem 1.7rem 1.3rem 1.7rem;
+      margin-bottom: 1.1rem; box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.18); }}
+  [data-testid="stTabs"] [role="tabpanel"] {{ padding-top: 1.1rem; }}
+  .eyebrow {{ font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: {YELLOW}; }}
+  .sec-title {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: 1.45rem; color: #FFFFFF;
+                letter-spacing: -0.015em; margin: 0.15rem 0 0.6rem 0; }}
   .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
   .dek {{ font-size: 1.08rem; color: {SILVER}; max-width: 46rem; line-height: 1.55; }}
   .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
@@ -296,7 +304,7 @@ st.markdown('<div class="prose"><p>' + ' '.join(lines) + '</p></div>', unsafe_al
 
 # --- Charts -----------------------------------------------------------------------------------------------
 def style(chart, height=360):
-    return (chart.properties(height=height, background=PAPER, padding={'left': 5, 'top': 5, 'right': 60, 'bottom': 5})
+    return (chart.properties(height=height, background='transparent', padding={'left': 5, 'top': 5, 'right': 60, 'bottom': 5})
             .configure_view(stroke=None)
             .configure_axis(labelColor=MUTED, titleColor=MUTED, gridColor=RULE, domainColor=RULE, tickColor=RULE,
                             labelFont=BODY_FONT, titleFont=BODY_FONT, labelFontSize=12, titleFontWeight='normal')
@@ -343,25 +351,33 @@ def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
     return lines + dots + rule + ends if end_labels else lines + dots + rule
 
 
+def section(eyebrow, title):
+    # Heading of a card: a small yellow label above a white title.
+    st.markdown(f'<div class="eyebrow">{eyebrow}</div><div class="sec-title">{title}</div>', unsafe_allow_html=True)
+
+
 tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver = st.tabs(
     ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver'])
 
 with tab_growth:
-    st.altair_chart(style(line_chart(growth, '.1f', 'value of €1 (EUR)', lambda v: f'€{v:.2f}')),
-                    width='stretch', theme=None)
-    st.markdown('<p class="note">All lines start at €1 on 30 June 2014 and are in euros, after trading costs and the '
-                'management fee. The ETFs pay only their own small fees, already in their prices, so the comparison '
-                'is the one a saver actually faces.</p>', unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Performance', 'Growth of €1')
+        st.altair_chart(style(line_chart(growth, '.1f', 'value of €1 (EUR)', lambda v: f'€{v:.2f}')),
+                        width='stretch', theme=None)
+        st.markdown('<p class="note">All lines start at €1 on 30 June 2014 and are in euros, after trading costs and the '
+                    'management fee. The ETFs pay only their own small fees, already in their prices, so the comparison '
+                    'is the one a saver actually faces.</p>', unsafe_allow_html=True)
 
-    st.markdown('#### How far below its last peak')
-    dd = growth / growth.cummax().clip(lower=1) - 1
-    st.altair_chart(style(line_chart(dd, '.0%', 'below previous peak', lambda v: f'{v:.0%}', end_labels=False), height=240),
-                    width='stretch', theme=None)
-    worst = dd['Your version'].idxmin()
-    st.markdown(f'<p class="note">The deepest fall for {label} was {dd["Your version"].min():.0%}, in '
-                f'{worst:%B %Y}. A saver who had invested at the previous peak would have seen that loss before '
-                f'recovering. The PPR exit penalty is what keeps savers from selling at moments like this.</p>',
-                unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Risk', 'Drawdowns from previous peak')
+        dd = growth / growth.cummax().clip(lower=1) - 1
+        st.altair_chart(style(line_chart(dd, '.0%', 'below previous peak', lambda v: f'{v:.0%}', end_labels=False), height=240),
+                        width='stretch', theme=None)
+        worst = dd['Your version'].idxmin()
+        st.markdown(f'<p class="note">The deepest fall for {label} was {dd["Your version"].min():.0%}, in '
+                    f'{worst:%B %Y}. A saver who had invested at the previous peak would have seen that loss before '
+                    f'recovering. The PPR exit penalty is what keeps savers from selling at moments like this.</p>',
+                    unsafe_allow_html=True)
 
 PCT = ['Annualised average return', 'Annualised compound return (CAGR)', 'Annualised volatility', 'Maximum drawdown',
        'Alpha (annualised)', 'Tracking error']
@@ -384,27 +400,30 @@ def ledger(df, swatches=True, left=()):
 
 
 with tab_numbers:
-    mkt = returns['Market (IJH+IJR)']
-    table = pd.DataFrame({n: S.performance(returns[n], mkt, rf_eur) for n in shown})
-    table.loc[['Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio'], 'Market (IJH+IJR)'] = np.nan
-    shown_table = table.apply(lambda col: [fmt(i, v) for i, v in col.items()]).set_axis(table.index)
-    shown_table = shown_table.rename(columns={'Your version': FUND_NAME})
-    st.markdown('Measured against the market benchmark, from monthly euro returns after costs and fees, July 2014 to October 2026.')
-    st.markdown(ledger(shown_table), unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Performance', 'Risk and return')
+        mkt = returns['Market (IJH+IJR)']
+        table = pd.DataFrame({n: S.performance(returns[n], mkt, rf_eur) for n in shown})
+        table.loc[['Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio'], 'Market (IJH+IJR)'] = np.nan
+        shown_table = table.apply(lambda col: [fmt(i, v) for i, v in col.items()]).set_axis(table.index)
+        shown_table = shown_table.rename(columns={'Your version': FUND_NAME})
+        st.markdown('Measured against the market benchmark, from monthly euro returns after costs and fees, July 2014 to October 2026.')
+        st.markdown(ledger(shown_table), unsafe_allow_html=True)
 
-    st.markdown('#### What the stock selection adds')
-    sel = S.performance(returns['Your version'], returns['Opportunity set'], rf_eur)
-    sel = sel[['Beta', 'Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio']]
-    st.markdown(f'Against the opportunity set, which holds every company in the universe with the same costs and fee, '
-                f'{label} has an alpha of **{sel["Alpha (annualised)"]:.1%}** a year (t-statistic '
-                f'{sel["Alpha t-statistic"]:.2f}) and an information ratio of **{sel["Information ratio"]:.2f}**. '
-                f'This comparison isolates the selection itself, and it is fairer than the ETF comparison, because '
-                f'both portfolios suffer the same survivorship bias.')
+    with st.container(border=True):
+        section('Selection', 'Against the opportunity set')
+        sel = S.performance(returns['Your version'], returns['Opportunity set'], rf_eur)
+        sel = sel[['Beta', 'Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio']]
+        st.markdown(f'Against the opportunity set, which holds every company in the universe with the same costs and fee, '
+                    f'{label} has an alpha of **{sel["Alpha (annualised)"]:.1%}** a year (t-statistic '
+                    f'{sel["Alpha t-statistic"]:.2f}) and an information ratio of **{sel["Information ratio"]:.2f}**. '
+                    f'This comparison isolates the selection itself, and it is fairer than the ETF comparison, because '
+                    f'both portfolios suffer the same survivorship bias.')
 
-    vol = table.loc['Annualised volatility', 'Your version']
-    sri = S.risk_class(vol)
-    st.markdown(f'**Risk class.** A volatility of {vol:.1%} maps to class **{sri} of 7** on the PRIIPs scale'
-                + (' (class 5 starts at 20%, so this is close to the line).' if sri == 5 and vol < 0.21 else '.'))
+        vol = table.loc['Annualised volatility', 'Your version']
+        sri = S.risk_class(vol)
+        st.markdown(f'**Risk class.** A volatility of {vol:.1%} maps to class **{sri} of 7** on the PRIIPs scale'
+                    + (' (class 5 starts at 20%, so this is close to the line).' if sri == 5 and vol < 0.21 else '.'))
 
     with st.expander('What these measures mean'):
         st.markdown("""
@@ -418,133 +437,139 @@ with tab_numbers:
 """)
 
 with tab_years:
-    yearly = (1 + returns[shown]).groupby(returns.index.year).prod() - 1
-    diff = (yearly['Your version'] - yearly['Market (IJH+IJR)']).rename('gap').rename_axis('year').reset_index()
-    diff['sign'] = np.where(diff['gap'] >= 0, 'ahead', 'behind')
-    diff['txt'] = diff['gap'].map(lambda v: f'{100 * v:+.1f} pts')
-    bars = alt.Chart(diff).mark_bar(cornerRadiusEnd=3, size=28).encode(
-        x=alt.X('year:O', title=None, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y('gap:Q', title='ahead of the market (percentage points)', axis=alt.Axis(format='+.0%')),
-        color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[YELLOW, '#6E7178']), legend=None),
-        tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
-    zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=INK, strokeWidth=1).encode(y='y:Q')
-    ahead = int((diff['gap'] > 0).sum())
-    st.markdown(f'{label.capitalize()} was ahead of the market in **{ahead} of {len(diff)}** calendar years. '
-                f'2014 covers July to December and 2026 January to October.')
-    st.altair_chart(style(bars + zero, height=260), width='stretch', theme=None)
-    table = yearly.map(lambda v: f'{v:.1%}')
-    table['Ahead of the market (points)'] = diff.set_index('year')['txt'].str.replace(' pts', '')
-    if is_base:
-        table = table.rename(columns={'Your version': 'Our fund'})
-    st.markdown(ledger(table), unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Calendar years', 'Year-by-year returns')
+        yearly = (1 + returns[shown]).groupby(returns.index.year).prod() - 1
+        diff = (yearly['Your version'] - yearly['Market (IJH+IJR)']).rename('gap').rename_axis('year').reset_index()
+        diff['sign'] = np.where(diff['gap'] >= 0, 'ahead', 'behind')
+        diff['txt'] = diff['gap'].map(lambda v: f'{100 * v:+.1f} pts')
+        bars = alt.Chart(diff).mark_bar(cornerRadiusEnd=3, size=28).encode(
+            x=alt.X('year:O', title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y('gap:Q', title='ahead of the market (percentage points)', axis=alt.Axis(format='+.0%')),
+            color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[YELLOW, '#6E7178']), legend=None),
+            tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
+        zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=INK, strokeWidth=1).encode(y='y:Q')
+        ahead = int((diff['gap'] > 0).sum())
+        st.markdown(f'{label.capitalize()} was ahead of the market in **{ahead} of {len(diff)}** calendar years. '
+                    f'2014 covers July to December and 2026 January to October.')
+        st.altair_chart(style(bars + zero, height=260), width='stretch', theme=None)
+        table = yearly.map(lambda v: f'{v:.1%}')
+        table['Ahead of the market (points)'] = diff.set_index('year')['txt'].str.replace(' pts', '')
+        if is_base:
+            table = table.rename(columns={'Your version': 'Our fund'})
+        st.markdown(ledger(table), unsafe_allow_html=True)
 
 with tab_holdings:
-    picks = mine['picks']
-    junes = sorted(picks['formation'].unique())
-    june = st.select_slider('June', options=junes, value=junes[-1], format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
-    held = picks[picks['formation'] == june].sort_values('score', ascending=False)
-    turnover = mine['turnover']
-    t_june = turnover.get(pd.Timestamp(june) + pd.offsets.MonthEnd(0), np.nan)
-    st.markdown(f"{len(held)} companies bought on {pd.Timestamp(june):%d %B %Y}, each at {1 / len(held):.1%} of the fund. "
-                + (f"Rebuilding the portfolio that June meant trading {t_june:.0%} of its value."
-                   if pd.Timestamp(june) != pd.Timestamp(junes[0]) else 'This was the first purchase, from cash.'))
-    view = pd.DataFrame({
-        'Company': held['name'].str.replace(r'\s*/[A-Za-z]{2,3}/?\s*$', '', regex=True).str.title(), 'Ticker': held['ticker'],
-        'Industry': held['industry'].map(INDUSTRY),
-        'Score': held['score'].map(lambda v: f'{v:.2f}'),
-        'FCF yield': held['fcf_yield'].map(lambda v: f'{v:.1%}'),
-        'Organic growth': held['growth'].map(lambda v: f'{v:.1%}'),
-        'ROIC': held['roic'].map(lambda v: f'{v:.0%}' if v < 5 else 'above 500%'),
-        'Net debt / EBITDA': held['nd_ebitda'].map(lambda v: f'{v:.1f}x' if abs(v) >= 0.05 else '0.0x'),
-    }).reset_index(drop=True)
-    view.index = view.index + 1
-    if not is_base:
-        base_held = ours['picks'][ours['picks']['formation'] == june]
-        new = set(held['ticker']) - set(base_held['ticker'])
-        gone = base_held[~base_held['ticker'].isin(held['ticker'])]
-        view['Versus base case'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
-        st.markdown(f'{len(new)} of these are not held in the base case that June'
-                    + (f"; it held instead: {', '.join(gone['ticker'])}." if len(gone) else '.'))
-    st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Versus base case')), unsafe_allow_html=True)
-    st.markdown('<p class="note">Measures are those known on the formation date: three-year averages of the last '
-                'fiscal years, published at least 90 days earlier. A very high ROIC means the company runs on '
-                'almost no invested capital.</p>', unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Portfolio', 'Holdings at each rebalance')
+        picks = mine['picks']
+        junes = sorted(picks['formation'].unique())
+        june = st.select_slider('June', options=junes, value=junes[-1], format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
+        held = picks[picks['formation'] == june].sort_values('score', ascending=False)
+        turnover = mine['turnover']
+        t_june = turnover.get(pd.Timestamp(june) + pd.offsets.MonthEnd(0), np.nan)
+        st.markdown(f"{len(held)} companies bought on {pd.Timestamp(june):%d %B %Y}, each at {1 / len(held):.1%} of the fund. "
+                    + (f"Rebuilding the portfolio that June meant trading {t_june:.0%} of its value."
+                       if pd.Timestamp(june) != pd.Timestamp(junes[0]) else 'This was the first purchase, from cash.'))
+        view = pd.DataFrame({
+            'Company': held['name'].str.replace(r'\s*/[A-Za-z]{2,3}/?\s*$', '', regex=True).str.title(), 'Ticker': held['ticker'],
+            'Industry': held['industry'].map(INDUSTRY),
+            'Score': held['score'].map(lambda v: f'{v:.2f}'),
+            'FCF yield': held['fcf_yield'].map(lambda v: f'{v:.1%}'),
+            'Organic growth': held['growth'].map(lambda v: f'{v:.1%}'),
+            'ROIC': held['roic'].map(lambda v: f'{v:.0%}' if v < 5 else 'above 500%'),
+            'Net debt / EBITDA': held['nd_ebitda'].map(lambda v: f'{v:.1f}x' if abs(v) >= 0.05 else '0.0x'),
+        }).reset_index(drop=True)
+        view.index = view.index + 1
+        if not is_base:
+            base_held = ours['picks'][ours['picks']['formation'] == june]
+            new = set(held['ticker']) - set(base_held['ticker'])
+            gone = base_held[~base_held['ticker'].isin(held['ticker'])]
+            view['Versus base case'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
+            st.markdown(f'{len(new)} of these are not held in the base case that June'
+                        + (f"; it held instead: {', '.join(gone['ticker'])}." if len(gone) else '.'))
+        st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Versus base case')), unsafe_allow_html=True)
+        st.markdown('<p class="note">Measures are those known on the formation date: three-year averages of the last '
+                    'fiscal years, published at least 90 days earlier. A very high ROIC means the company runs on '
+                    'almost no invested capital.</p>', unsafe_allow_html=True)
 
 with tab_saver:
-    st.markdown('#### Is this fund for you?')
-    st.markdown('<p class="note">Three questions. Nothing you enter is stored; the answers only decide what this page '
-                'says.</p>', unsafe_allow_html=True)
-    q1, q2, q3 = st.columns(3)
-    horizon = q1.radio('When might you need this money?', ['within 5 years', 'in 5 to 10 years', 'in more than 10 years'],
-                       index=None, key='q_horizon')
-    loss = q2.radio('What is the largest temporary fall you could sit through without selling?',
-                    ['about 10%', 'about 20%', 'about 35%', '50% or more'], index=None, key='q_loss')
-    irs = q3.radio('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], index=None, key='q_irs')
+    with st.container(border=True):
+        section('Suitability', 'Is this fund for you?')
+        st.markdown('<p class="note">Three questions. Nothing you enter is stored; the answers only decide what this page '
+                    'says.</p>', unsafe_allow_html=True)
+        q1, q2, q3 = st.columns(3)
+        horizon = q1.radio('When might you need this money?', ['within 5 years', 'in 5 to 10 years', 'in more than 10 years'],
+                           index=None, key='q_horizon')
+        loss = q2.radio('What is the largest temporary fall you could sit through without selling?',
+                        ['about 10%', 'about 20%', 'about 35%', '50% or more'], index=None, key='q_loss')
+        irs = q3.radio('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], index=None, key='q_irs')
 
-    dd_ours = growth['Base case'] / growth['Base case'].cummax().clip(lower=1) - 1
-    worst_fall, worst_month = dd_ours.min(), dd_ours.idxmin()
-    if None in (horizon, loss, irs):
-        st.markdown('<p class="note">Answer all three to see whether the fund fits you.</p>', unsafe_allow_html=True)
-    else:
-        reasons = []
-        if horizon == 'within 5 years':
-            reasons.append('You may need the money within five years. Taking it out of a PPR outside the legal conditions '
-                           'means paying back the tax deductions, plus 10% for each year since you received them, and a '
-                           'higher tax on gains.')
-        elif horizon == 'in 5 to 10 years':
-            reasons.append('The fund is designed for at least ten years: an equity fund can take several years to recover '
-                           'from a fall, and five to ten years leaves little room for that.')
-        if loss in ('about 10%', 'about 20%'):
-            reasons.append(f'You would sell after a fall of {loss[6:]}. In the backtest the fund fell {abs(worst_fall):.0%} '
-                           f'from its peak (to {worst_month:%B %Y}), and the fund is rated 5 of 7 on the EU risk scale: '
-                           f'falls of 35% to 50% are possible in a severe bear market.')
-        if reasons:
-            st.markdown('<div class="state" style="border-left-color:#E8705F"><b>This fund is probably not for you.</b> '
-                        + ' '.join(reasons) + ' A defensive or balanced PPR, with less in shares, suits you better.</div>',
-                        unsafe_allow_html=True)
+        dd_ours = growth['Base case'] / growth['Base case'].cummax().clip(lower=1) - 1
+        worst_fall, worst_month = dd_ours.min(), dd_ours.idxmin()
+        if None in (horizon, loss, irs):
+            st.markdown('<p class="note">Answer all three to see whether the fund fits you.</p>', unsafe_allow_html=True)
         else:
-            text = ('<b>On these answers, the fund fits the saver it was designed for:</b> a long horizon, and the nerve to '
-                    f'hold through falls like the {abs(worst_fall):.0%} drop of {worst_month:%B %Y}.')
-            if loss == 'about 35%':
-                text += ' Your limit is close to that worst fall, so be honest with yourself about how it would feel.'
-            if irs == 'no':
-                text += (' Without Portuguese income tax you cannot use the 20% deduction, so saver A below gets no refunds: '
-                         'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
-            st.markdown(f'<div class="state" style="border-left-color:#FFC93C">{text}</div>', unsafe_allow_html=True)
+            reasons = []
+            if horizon == 'within 5 years':
+                reasons.append('You may need the money within five years. Taking it out of a PPR outside the legal conditions '
+                               'means paying back the tax deductions, plus 10% for each year since you received them, and a '
+                               'higher tax on gains.')
+            elif horizon == 'in 5 to 10 years':
+                reasons.append('The fund is designed for at least ten years: an equity fund can take several years to recover '
+                               'from a fall, and five to ten years leaves little room for that.')
+            if loss in ('about 10%', 'about 20%'):
+                reasons.append(f'You would sell after a fall of {loss[6:]}. In the backtest the fund fell {abs(worst_fall):.0%} '
+                               f'from its peak (to {worst_month:%B %Y}), and the fund is rated 5 of 7 on the EU risk scale: '
+                               f'falls of 35% to 50% are possible in a severe bear market.')
+            if reasons:
+                st.markdown('<div class="state" style="border-left-color:#E8705F"><b>This fund is probably not for you.</b> '
+                            + ' '.join(reasons) + ' A defensive or balanced PPR, with less in shares, suits you better.</div>',
+                            unsafe_allow_html=True)
+            else:
+                text = ('<b>On these answers, the fund fits the saver it was designed for:</b> a long horizon, and the nerve to '
+                        f'hold through falls like the {abs(worst_fall):.0%} drop of {worst_month:%B %Y}.')
+                if loss == 'about 35%':
+                    text += ' Your limit is close to that worst fall, so be honest with yourself about how it would feel.'
+                if irs == 'no':
+                    text += (' Without Portuguese income tax you cannot use the 20% deduction, so saver A below gets no refunds: '
+                             'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
+                st.markdown(f'<div class="state" style="border-left-color:#FFC93C">{text}</div>', unsafe_allow_html=True)
 
-    st.markdown('#### What a saver ends up with')
-    s1, s2 = st.columns(2)
-    yearly = s1.slider('Paid in each year', 500, 5000, step=100, value=S.PPR_CONTRIBUTION, format='€%d',
-                       key='yearly', help='Paid in twelve monthly instalments.')
-    band = s2.radio('Age of the saver', [400, 350, 300], horizontal=True,
-                    format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
-                    help='The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
-    deduct = 0.0 if irs == 'no' else S.PPR_DEDUCTION
-    refund = min(deduct * yearly, band)
-    st.markdown(f'<p class="note">Age only changes the cap on the tax deduction, so it affects saver A only. At '
-                f'€{yearly:,} a year, saver A gets <b>€{refund:,.0f}</b> back each year'
-                + (' (no IRS, so no deduction).' if irs == 'no' else
-                   f' ({refund / yearly:.0%} of what they pay in{", capped for this age" if refund < deduct * yearly else ""}).')
-                + '</p>', unsafe_allow_html=True)
+    with st.container(border=True):
+        section('Outcome', 'What a saver ends up with')
+        s1, s2 = st.columns(2)
+        yearly = s1.slider('Paid in each year', 500, 5000, step=100, value=S.PPR_CONTRIBUTION, format='€%d',
+                           key='yearly', help='Paid in twelve monthly instalments.')
+        band = s2.radio('Age of the saver', [400, 350, 300], horizontal=True,
+                        format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
+                        help='The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
+        deduct = 0.0 if irs == 'no' else S.PPR_DEDUCTION
+        refund = min(deduct * yearly, band)
+        st.markdown(f'<p class="note">Age only changes the cap on the tax deduction, so it affects saver A only. At '
+                    f'€{yearly:,} a year, saver A gets <b>€{refund:,.0f}</b> back each year'
+                    + (' (no IRS, so no deduction).' if irs == 'no' else
+                       f' ({refund / yearly:.0%} of what they pay in{", capped for this age" if refund < deduct * yearly else ""}).')
+                    + '</p>', unsafe_allow_html=True)
 
-    st.markdown(f'Three savers each put **€{yearly:,} a year** aside, in monthly instalments, from July 2014 to October 2026. '
-                'They pay the same out of their own pocket; only the wrapper and the investment differ.')
-    path_a, a = S.saver(returns['Your version'], deduction=deduct, cap=band, exit_tax=S.TAX_PPR_EXIT, yearly=yearly)
-    path_b, b = S.saver(returns['Your version'], yearly=yearly)
-    path_c, c = S.saver(returns['Market (IJH+IJR)'], yearly=yearly)
-    who = 'Our fund' if is_base else 'Your version'
-    savers = pd.DataFrame({f'A. {who} through the PPR': a, f'B. {who}, ordinary account': b, 'C. ETFs, ordinary account': c})
-    savers.loc['Wealth per euro paid in'] = savers.loc['Wealth after tax'] / savers.loc['Paid in by the saver']
-    shown_savers = savers.apply(lambda col: [f'{v:.2f}' if i == 'Wealth per euro paid in' else f'€{v:,.0f}'
-                                             for i, v in col.items()]).set_axis(savers.index)
-    st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
-    st.markdown(f"<div class='prose'><p>The PPR adds <b>€{a['Wealth after tax'] - b['Wealth after tax']:,.0f}</b> on the "
-                f"same investment: {'the tax refunds are reinvested, and ' if deduct else ''}gains are taxed at 8% instead "
-                f"of 28%. Against the ETFs in an ordinary account, saver A ends "
-                f"<b>€{a['Wealth after tax'] - c['Wealth after tax']:,.0f}</b> ahead. The illustration assumes the "
-                f"saver redeems everything in October 2026 under the legal conditions (for example retirement); a younger "
-                f"saver could not yet do so without penalty. US-listed ETFs such as IJH and IJR stand in for the UCITS "
-                f"equivalents an EU saver would actually buy.</p></div>", unsafe_allow_html=True)
+        st.markdown(f'Three savers each put **€{yearly:,} a year** aside, in monthly instalments, from July 2014 to October 2026. '
+                    'They pay the same out of their own pocket; only the wrapper and the investment differ.')
+        path_a, a = S.saver(returns['Your version'], deduction=deduct, cap=band, exit_tax=S.TAX_PPR_EXIT, yearly=yearly)
+        path_b, b = S.saver(returns['Your version'], yearly=yearly)
+        path_c, c = S.saver(returns['Market (IJH+IJR)'], yearly=yearly)
+        who = 'Our fund' if is_base else 'Your version'
+        savers = pd.DataFrame({f'A. {who} through the PPR': a, f'B. {who}, ordinary account': b, 'C. ETFs, ordinary account': c})
+        savers.loc['Wealth per euro paid in'] = savers.loc['Wealth after tax'] / savers.loc['Paid in by the saver']
+        shown_savers = savers.apply(lambda col: [f'{v:.2f}' if i == 'Wealth per euro paid in' else f'€{v:,.0f}'
+                                                 for i, v in col.items()]).set_axis(savers.index)
+        st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
+        st.markdown(f"<div class='prose'><p>The PPR adds <b>€{a['Wealth after tax'] - b['Wealth after tax']:,.0f}</b> on the "
+                    f"same investment: {'the tax refunds are reinvested, and ' if deduct else ''}gains are taxed at 8% instead "
+                    f"of 28%. Against the ETFs in an ordinary account, saver A ends "
+                    f"<b>€{a['Wealth after tax'] - c['Wealth after tax']:,.0f}</b> ahead. The illustration assumes the "
+                    f"saver redeems everything in October 2026 under the legal conditions (for example retirement); a younger "
+                    f"saver could not yet do so without penalty. US-listed ETFs such as IJH and IJR stand in for the UCITS "
+                    f"equivalents an EU saver would actually buy.</p></div>", unsafe_allow_html=True)
 
 with st.expander('Limits of this backtest'):
     st.markdown("""
