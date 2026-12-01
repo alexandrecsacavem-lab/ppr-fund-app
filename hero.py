@@ -117,6 +117,15 @@ function text(t) {{
   for (const y of years) y.el.style.opacity = clamp((t - y.a) / 0.4, 0, 1).toFixed(3);
 }}
 
+// When Streamlit removes or moves this animation, undo the changes made to the page, so no empty space is left
+function cleanup() {{
+  try {{
+    const fe = window.frameElement; if (!fe) return;
+    fe.parentElement.style.removeProperty('height'); fe.parentElement.style.removeProperty('min-height');
+  }} catch (e) {{}}
+}}
+window.addEventListener('pagehide', cleanup); window.addEventListener('unload', cleanup);
+
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 layout();
 window.addEventListener('resize', layout);
