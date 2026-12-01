@@ -27,6 +27,12 @@ see the effect on performance against two benchmarks: the S&P 400 + 600 ETFs and
 The app does not download data itself: the notebook's downloads from the SEC and Yahoo Finance take about 35 minutes.
 For the same reason, the size band, liquidity floor, reporting lag and sample period cannot be changed in the app.
 
+## Opening animation
+
+The page opens with a short scroll-controlled animation: the frames of an AI-generated video (`static/hero/`) follow
+the reader's scrolling, and short lines of text with the base-case numbers appear as the columns of coins rise
+(`hero.py`). The coins are an illustration, not data. Static file serving is switched on in `.streamlit/config.toml`.
+
 ## Run it locally
 
 ```bash

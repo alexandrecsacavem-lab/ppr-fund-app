@@ -11,13 +11,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import hero
 import strategy as S
 
 REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
 NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
 
 st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', layout='wide',
-                   initial_sidebar_state='expanded')
+                   initial_sidebar_state='auto')
 
 # --- Look and feel ----------------------------------------------------------------------------------------
 INK, MUTED, RULE, PAPER = '#26231f', '#6b665e', '#e4ddd1', '#fbf8f3'
@@ -180,6 +181,24 @@ def describe_changes(c):
         out.append('the dollar hedged')
     return out
 
+
+# --- Opening animation: scroll-controlled, with the base-case numbers --------------------------------------
+_g = (1 + ours['fund_eur']).cumprod()
+_dd = _g / _g.cummax().clip(lower=1) - 1
+_sizes = data['signals'].groupby('formation').size()
+_, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_tax=S.TAX_PPR_EXIT)
+_cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
+hero.render([
+    (0.0, 0.7, '<span class="big">€1</span>invested in June 2014.'),
+    (0.8, 2.7, f'Every June the fund ranks between {_sizes.min():,} and {_sizes.max():,} US small and mid caps '
+               f'against their industry peers…'),
+    (2.75, 3.6, '…and buys the 40 with the strongest cash flow, organic growth and returns on capital, at equal weights.'),
+    (3.65, 4.6, f'Falls happen. In {_dd.idxmin():%B %Y} the fund fell {abs(_dd.min()):.0%} from its peak.'),
+    (4.65, 5.8, 'Holding on through them is what a long horizon is for.'),
+    (5.9, 99, f'<span class="big">€{_g.iloc[-1]:.2f}</span>by {_g.index[-1]:%B %Y}: {_cagr:.1%} a year after all '
+              f'costs. Through a PPR, €2,000 a year became €{_saver["Wealth after tax"]:,.0f} after tax.'
+              f'<span class="small">Keep scrolling to change the rule and see what would have happened.</span>'),
+], note='Illustration: the coins are not to scale.')
 
 # --- Masthead ---------------------------------------------------------------------------------------------
 st.markdown('<div class="kicker">Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)

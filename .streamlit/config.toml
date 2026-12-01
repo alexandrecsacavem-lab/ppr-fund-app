@@ -14,3 +14,6 @@ backgroundColor = "#f2ede4"
 
 [client]
 toolbarMode = "minimal"
+
+[server]
+enableStaticServing = true
