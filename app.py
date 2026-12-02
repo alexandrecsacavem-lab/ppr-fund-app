@@ -262,7 +262,8 @@ st.markdown(
 
 # --- Opening animation, right after the introduction -------------------------------------------------
 _last_beat = (f'€1 <em>→</em> €{_g.iloc[-1]:.2f}', f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.')
-_picked = (f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.')
+_picked = (f'40 companies worth $0.5–10bn, chosen from <span style="white-space:nowrap">'
+           f'{_sizes.min():,}–{_sizes.max():,}</span> each year.')
 with st.container(key='sec_hero'):
     if HERO == 'line':
         hero_line.render(
@@ -270,7 +271,8 @@ with st.container(key='sec_hero'):
                    ('US small and mid caps.', _picked),
                    ('Chosen on quality, every June.', 'Ranked on free cash flow, organic growth and return on capital.')],
             final_caption=_last_beat[1], growth=_g, market=(1 + ours['market_eur']).cumprod(),
-            theme=dict(bg=BG, t1=T1, t3=T3, acc=ACCENT, acc_rgb=ACC_RGB, mkt=BENCH2))
+            theme=dict(bg=BG, t1=T1, t2=T2, t3=T3, t4=('#AEAEB2' if LIGHT else '#636366'),
+                       hair=HAIR, acc=ACCENT, acc_rgb=ACC_RGB, mkt=BENCH2))
     elif HERO == 'code':
         hero_code.render(
             beats=[

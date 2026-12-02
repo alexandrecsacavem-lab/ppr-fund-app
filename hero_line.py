@@ -22,8 +22,8 @@ def render(beats, final_caption, growth, market, theme=None):
     # beats: three (headline_html, caption) pairs shown while the line draws; final_caption: shown at the end.
     # growth, market: monthly values of €1 (pandas Series on the same month-end index).
     # theme: page colours (bg, t1, t3, acc, acc_rgb, mkt); defaults to the dark look.
-    th = dict(bg='#000000', t1='#F5F5F7', t3='#8E8E93', acc='#FFC93C', acc_rgb='255,201,60',
-              mkt='rgba(235,235,245,0.62)') | (theme or {})
+    th = dict(bg='#000000', t1='#F5F5F7', t2='#D1D1D6', t3='#8E8E93', t4='#636366', hair='rgba(255,255,255,0.12)',
+              acc='#FFC93C', acc_rgb='255,201,60', mkt='rgba(235,235,245,0.62)') | (theme or {})
     start = growth.index[0] - pd.offsets.MonthEnd(1)
     g = pd.concat([pd.Series([1.0], index=[start]), growth])
     m = pd.concat([pd.Series([1.0], index=[start]), market])
@@ -43,30 +43,41 @@ def render(beats, final_caption, growth, market, theme=None):
   #count { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 7.4vw, 88px); line-height: 1; letter-spacing: -0.045em;
            color: __T1__; font-feature-settings: "tnum" 1, "cv11" 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #count .arrow { color: __ACC__; font-weight: 600; margin: 0 0.06em; }
-  #beats { position: relative; height: 8.5em; margin-top: 32px; }
-  .beat { position: absolute; left: 0; top: 0; right: 0; opacity: 0; will-change: opacity, transform; }
-  .beat h2 { margin: 0; font-family: var(--display); font-weight: 650; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; color: __T1__; }
-  .beat h2 em { font-style: normal; }
-  .beat p { margin: 8px 0 0 0; font-family: var(--font); font-size: 16px; line-height: 1.5; color: __T3__; max-width: 360px; }
+  #final { margin: 12px 0 0 0; font-family: var(--font); font-size: 17px; line-height: 1.4; color: __T3__;
+            min-height: 1.4em; opacity: 0; transition: opacity 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #beats { list-style: none; margin: 36px 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+  .beat { position: relative; padding-left: 20px; }
+  .beat::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 1px;
+                  background: __HAIR__; transition: background 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .beat h2 { margin: 0; font-family: var(--display); font-weight: 650; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em;
+             color: __T4__; transition: color 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .beat p { margin: 6px 0 0 0; font-family: var(--font); font-size: 16px; line-height: 1.45; color: __T4__; max-width: 400px;
+            transition: color 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .beat.on::before { background: __ACC__; }
+  .beat.on h2 { color: __T1__; }
+  .beat.on p { color: __T2__; }
+  .done .beat h2 { color: __T1__; }
+  .done .beat p { color: __T3__; }
+  .done #final { opacity: 1; }
   canvas { position: absolute; top: 0; display: block; }
   .narrow #text { position: static; width: 100%; height: auto; display: block; }
-  .narrow #beats { height: auto; margin-top: 12px; }
-  .narrow .beat { position: static; }
-  .narrow .beat h2 { font-size: 24px; }
+  .narrow #beats { margin-top: 24px; gap: 16px; }
+  .narrow .beat h2 { font-size: 22px; }
+  .narrow .beat p { font-size: 15px; }
   .narrow canvas { position: static; margin-top: 24px; }
-  @media (prefers-reduced-motion: reduce) { .beat { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .beat, .beat *, .beat::before, #final { transition: none !important; } }
 </style></head><body>
-<div id="stage"><div id="text"><div id="count"></div><div id="beats"></div></div><canvas id="cv"></canvas></div>
+<div id="stage"><div id="text"><div id="count"></div><p id="final"></p><ol id="beats"></ol></div><canvas id="cv"></canvas></div>
 <script>
 const P = __PAYLOAD__;
 const ACC = '__ACC__', MKT = '__MKT__', SEC = '__T3__', BG = '__BG__';
 const stage = document.getElementById('stage'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const countEl = document.getElementById('count'), beatsEl = document.getElementById('beats');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const all = P.beats.concat([[null, P.final]]);
-const beats = all.map(([h, c]) => {
-  const d = document.createElement('div'); d.className = 'beat';
-  d.innerHTML = (h ? '<h2>' + h + '</h2>' : '') + '<p>' + c + '</p>'; beatsEl.appendChild(d); return d;
+document.getElementById('final').innerHTML = P.final;
+const beats = P.beats.map(([h, c]) => {
+  const d = document.createElement('li'); d.className = 'beat';
+  d.innerHTML = '<h2>' + h + '</h2><p>' + c + '</p>'; beatsEl.appendChild(d); return d;
 });
 const N = P.g.length, lo = Math.min(...P.g, ...P.m), hi = Math.max(...P.g, ...P.m);
 const fmt = v => '€' + v.toFixed(2);
@@ -166,17 +177,14 @@ function draw(k) {                       // k: 0 → 1 over the whole animation
 }
 
 function text(k) {
-  // beats: each owns a slice of the drawing; the last one stays
-  const slices = [[-1, 0.27], [0.27, 0.53], [0.53, 0.8], [0.8, 9]], f = 0.05;
-  beats.forEach((el, i) => {
-    const [a, b] = slices[i];
-    const inn = clamp((k - a) / f, 0, 1), out = i === beats.length - 1 ? 1 : clamp((b - k) / f, 0, 1), o = Math.min(inn, out);
-    const dy = inn < 1 ? (1 - inn) * 12 : -(1 - out) * 12;
-    el.style.opacity = o.toFixed(3); el.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
-  });
+  // each line owns a slice of the drawing and is highlighted while the line draws through it; at the end all three
+  // stay as a summary under the final figure
+  const ends = [0.27, 0.53, 0.8];
+  const active = ends.findIndex(e => k < e);
+  beats.forEach((el, i) => el.classList.toggle('on', i === active));
+  document.getElementById('text').classList.toggle('done', active === -1);
 }
-function staticFinal() { beats.forEach((el, i) => { el.style.opacity = i === beats.length - 1 ? 1 : 0;
-                                                     el.style.display = i === beats.length - 1 ? 'block' : 'none'; }); draw(1); }
+function staticFinal() { text(1); draw(1); }
 
 function cleanup() {
   try { const fe = window.frameElement; if (!fe) return;
@@ -211,7 +219,8 @@ if (host && window.frameElement && !reduced) {
   })();
 }
 </script></body></html>""".replace('__PAYLOAD__', payload)
-    for k, v in {'__BG__': th['bg'], '__T1__': th['t1'], '__T3__': th['t3'], '__ACC__': th['acc'],
+    for k, v in {'__BG__': th['bg'], '__T1__': th['t1'], '__T2__': th['t2'], '__T3__': th['t3'], '__T4__': th['t4'],
+                 '__HAIR__': th['hair'], '__ACC__': th['acc'],
                  '__ACCRGB__': th['acc_rgb'], '__MKT__': th['mkt']}.items():
         html = html.replace(k, v)
     components.html(html, height=540, scrolling=False)
