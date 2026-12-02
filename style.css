@@ -107,14 +107,14 @@ h1.headline { font-family: var(--display) !important; font-weight: 700; font-siz
 [data-testid="stSlider"] [role="group"] > div > div:nth-child(2):active { transform: translate(-50%, -50%) scale(1.08) !important; }
 
 /* Segmented controls */
-[data-testid="stButtonGroup"] [role="radiogroup"], [data-testid="stButtonGroup"] > div {
+:is(.st-key-lookback, .st-key-band) [data-testid="stButtonGroup"] [role="radiogroup"] {
   background: rgba(118,118,128,0.24); border-radius: 9px; padding: 2px; gap: 0; }
-[data-testid="stButtonGroup"] button { flex: 1; border: none !important; border-radius: 7px !important; background: transparent;
+:is(.st-key-lookback, .st-key-band) [data-testid="stButtonGroup"] button { flex: 1; border: none !important; border-radius: 7px !important; background: transparent;
   color: var(--t2); font-size: 13px; font-weight: 600; min-height: 28px; padding: 4px 6px; min-width: 0;
   transition: background 250ms var(--ease), color 250ms var(--ease); }
-[data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[kind$="Active"] {
+:is(.st-key-lookback, .st-key-band) [data-testid="stButtonGroup"] button[aria-checked="true"] {
   background: #636366 !important; color: var(--t1) !important; }
-[data-testid="stButtonGroup"] button p { font-size: 13px; font-weight: 600; color: inherit; }
+:is(.st-key-lookback, .st-key-band) [data-testid="stButtonGroup"] button p { font-size: 13px; font-weight: 600; color: inherit; }
 
 /* Toggles: label left, switch right */
 [data-testid="stCheckbox"] label { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; }
@@ -238,3 +238,29 @@ table.ledger tbody tr:hover td { background: rgba(255,255,255,0.03); }
 .tbl.tall table.ledger { font-size: 14px; }
 [data-testid="stMain"] .srow { max-width: 640px; }
 [data-testid="stMain"] [data-testid="stSlider"] { max-width: 640px; margin-top: -10px; }
+
+/* ---------- 7. For a saver ---------- */
+[class*="st-key-card_"] .prose p { font-size: 16px !important; line-height: 1.55 !important; }
+[class*="st-key-q_"] [data-testid="stWidgetLabel"] p { font-size: 14px; font-weight: 500; color: var(--t2); }
+[class*="st-key-q_"] [role="radiogroup"], [class*="st-key-q_"] [data-testid="stButtonGroup"] > div { gap: 8px; flex-wrap: wrap; }
+[class*="st-key-q_"] button { background: var(--s2) !important; border: 1px solid transparent !important; border-radius: 999px !important;
+  color: var(--t2) !important; min-height: 32px; padding: 4px 14px; transition: background 250ms var(--ease), color 250ms var(--ease), border-color 250ms var(--ease), transform 150ms var(--ease); }
+[class*="st-key-q_"] button p { font-size: 14px; font-weight: 500; color: inherit !important; }
+[class*="st-key-q_"] button:hover { color: var(--t1) !important; }
+[class*="st-key-q_"] button:active { transform: scale(0.98); }
+[class*="st-key-q_"] button[aria-checked="true"], [class*="st-key-q_"] button[aria-pressed="true"], [class*="st-key-q_"] button[kind="pillsActive"] {
+  background: var(--acc-soft) !important; color: var(--acc) !important; border-color: var(--acc) !important; }
+.verdict-card { border-radius: 14px; padding: 16px 20px; border-left: 3px solid; animation: reveal 250ms var(--ease); max-width: 720px; }
+.verdict-card.no { background: var(--neg-soft); border-left-color: var(--neg); }
+.verdict-card.yes { background: var(--pos-soft); border-left-color: var(--pos); }
+.v-title { font-size: 17px; font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+.v-body { font-size: 15px; line-height: 1.5; color: var(--t2); }
+.savers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.saver { background: var(--s2); border: 1px solid transparent; border-radius: 14px; padding: 20px; }
+.saver.a { border-color: var(--acc); }
+.s-name { font-size: 14px; font-weight: 600; color: var(--t2); }
+.s-num { font-family: var(--display); font-size: 32px; font-weight: 700; letter-spacing: -0.03em; color: var(--t1); margin-top: 12px; line-height: 1; }
+.s-sub { font-size: 14px; font-weight: 500; color: var(--t2); margin-top: 8px; }
+.s-bar { height: 4px; border-radius: 2px; background: var(--s3); margin-top: 16px; overflow: hidden; }
+.s-bar span { display: block; height: 100%; border-radius: 2px; }
+@media (max-width: 640px) { .savers { grid-template-columns: 1fr; } }

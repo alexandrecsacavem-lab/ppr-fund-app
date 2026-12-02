@@ -585,12 +585,11 @@ with tab_saver:
     with card('suitability', 'Is this fund for you?'):
         st.markdown('<p class="note">Three questions. Nothing you enter is stored; the answers only decide what this page '
                     'says.</p>', unsafe_allow_html=True)
-        q1, q2, q3 = st.columns(3)
-        horizon = q1.radio('When might you need this money?', ['within 5 years', 'in 5 to 10 years', 'in more than 10 years'],
-                           index=None, key='q_horizon')
-        loss = q2.radio('What is the largest temporary fall you could sit through without selling?',
-                        ['about 10%', 'about 20%', 'about 35%', '50% or more'], index=None, key='q_loss')
-        irs = q3.radio('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], index=None, key='q_irs')
+        horizon = st.pills('When might you need this money?', ['within 5 years', 'in 5 to 10 years', 'in more than 10 years'],
+                           key='q_horizon')
+        loss = st.pills('What is the largest temporary fall you could sit through without selling?',
+                        ['about 10%', 'about 20%', 'about 35%', '50% or more'], key='q_loss')
+        irs = st.pills('Do you pay income tax (IRS) in Portugal?', ['yes', 'no'], key='q_irs')
 
         dd_ours = growth['Base case'] / growth['Base case'].cummax().clip(lower=1) - 1
         worst_fall, worst_month = dd_ours.min(), dd_ours.idxmin()
@@ -610,26 +609,33 @@ with tab_saver:
                                f'from its peak (to {worst_month:%B %Y}), and the fund is rated 5 of 7 on the EU risk scale: '
                                f'falls of 35% to 50% are possible in a severe bear market.')
             if reasons:
-                st.markdown('<div class="state" style="border-left-color:#E8705F"><b>This fund is probably not for you.</b> '
-                            + ' '.join(reasons) + ' A defensive or balanced PPR, with less in shares, suits you better.</div>',
+                st.markdown('<div class="verdict-card no"><div class="v-title">This fund is probably not for you.</div>'
+                            '<div class="v-body">' + ' '.join(reasons)
+                            + ' A defensive or balanced PPR, with less in shares, suits you better.</div></div>',
                             unsafe_allow_html=True)
             else:
-                text = ('<b>On these answers, the fund fits the saver it was designed for:</b> a long horizon, and the nerve to '
+                text = ('a long horizon, and the nerve to '
                         f'hold through falls like the {abs(worst_fall):.0%} drop of {worst_month:%B %Y}.')
                 if loss == 'about 35%':
                     text += ' Your limit is close to that worst fall, so be honest with yourself about how it would feel.'
                 if irs == 'no':
                     text += (' Without Portuguese income tax you cannot use the 20% deduction, so saver A below gets no refunds: '
                              'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
-                st.markdown(f'<div class="state" style="border-left-color:#FFC93C">{text}</div>', unsafe_allow_html=True)
+                st.markdown('<div class="verdict-card yes"><div class="v-title">On these answers, the fund fits the saver it was '
+                            f'designed for:</div><div class="v-body">{text}</div></div>', unsafe_allow_html=True)
 
     with card('outcome', 'What a saver ends up with'):
-        s1, s2 = st.columns(2)
-        yearly = s1.slider('Paid in each year', 500, 5000, step=100, value=S.PPR_CONTRIBUTION, format='€%d',
-                           key='yearly', help='Paid in twelve monthly instalments.')
-        band = s2.radio('Age of the saver', [400, 350, 300], horizontal=True,
-                        format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
-                        help='The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
+        st.session_state.setdefault('yearly', S.PPR_CONTRIBUTION)
+        st.session_state.setdefault('band', 400)
+        s1, s2 = st.columns(2, gap='large')
+        with s1:
+            yearly = setting(st.slider, 'Paid in each year', 'yearly', f"€{st.session_state['yearly']:,}",
+                             hint='Paid in twelve monthly instalments.', min_value=500, max_value=5000, step=100)
+        with s2:
+            row('Age of the saver', None, '', 'The 20% IRS deduction is capped at €400, €350 or €300 a year depending on age.')
+            band = st.segmented_control('Age of the saver', [400, 350, 300], key='band', required=True, width='stretch',
+                                        format_func=lambda c: {400: 'below 35', 350: '35 to 50', 300: 'above 50'}[c],
+                                        label_visibility='collapsed')
         deduct = 0.0 if irs == 'no' else S.PPR_DEDUCTION
         refund = min(deduct * yearly, band)
         st.markdown(f'<p class="note">Age only changes the cap on the tax deduction, so it affects saver A only. At '
@@ -648,7 +654,17 @@ with tab_saver:
         savers.loc['Wealth per euro paid in'] = savers.loc['Wealth after tax'] / savers.loc['Paid in by the saver']
         shown_savers = savers.apply(lambda col: [f'{v:.2f}' if i == 'Wealth per euro paid in' else f'€{v:,.0f}'
                                                  for i, v in col.items()]).set_axis(savers.index)
-        st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
+        top = savers.loc['Wealth after tax'].max()
+        tint = [ACCENT, BENCH1, BENCH2]
+        boxes = ''.join(
+            f'<div class="saver{" a" if i == 0 else ""}"><div class="s-name">{html.escape(n)}</div>'
+            f'<div class="s-num num">€{savers.loc["Wealth after tax", n]:,.0f}</div>'
+            f'<div class="s-sub num">€{savers.loc["Wealth per euro paid in", n]:.2f} per €1 paid in</div>'
+            f'<div class="s-bar"><span style="width:{savers.loc["Wealth after tax", n] / top * 100:.1f}%;background:{tint[i]}">'
+            f'</span></div></div>' for i, n in enumerate(savers.columns))
+        st.markdown(f'<div class="savers">{boxes}</div>', unsafe_allow_html=True)
+        with st.expander('Full breakdown', key='saver_table'):
+            st.markdown(ledger(shown_savers, swatches=False), unsafe_allow_html=True)
         st.markdown(f"<div class='prose'><p>The PPR adds <b>€{a['Wealth after tax'] - b['Wealth after tax']:,.0f}</b> on the "
                     f"same investment: {'the tax refunds are reinvested, and ' if deduct else ''}gains are taxed at 8% instead "
                     f"of 28%. Against the ETFs in an ordinary account, saver A ends "
