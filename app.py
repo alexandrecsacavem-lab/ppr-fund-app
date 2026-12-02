@@ -463,14 +463,25 @@ def fmt(measure, v):
     return f'{v:.1%}' if measure in PCT else f'{v:.2f}'
 
 
-def ledger(df, swatches=True, left=()):
-    # A plain ruled table; columns listed in `left` hold text and are left-aligned.
-    align = lambda c: ' style="text-align:left"' if c in left else ''
-    head = ''.join(f'<th{align(c)}>{("<span class=swatch style=background:" + COLORS[c] + "></span>") if swatches and c in COLORS else ""}{html.escape(str(c))}</th>'
-                   for c in df.columns)
-    body = ''.join(f'<tr><td>{html.escape(str(i))}</td>' + ''.join(f'<td{align(c)}>{html.escape(str(v))}</td>' for c, v in row.items()) + '</tr>'
-                   for i, row in df.iterrows())
-    return f'<table class="ledger"><tr><th></th>{head}</tr>{body}</table>'
+FUND_COLS = ('Your version', 'Our fund')
+
+
+def ledger(df, swatches=True, left=(), cells=None, rank=False, tall=False):
+    # An Apple-style list table: hairlines between rows only, numbers right-aligned in tabular figures, the fund's
+    # column in the primary colour. `cells` maps a column to a function returning the cell's HTML.
+    cells = cells or {}
+    def th(c):
+        dot = (f'<span class="lg-dot" style="background:{LINE[c][0]}"></span>' if swatches and c in LINE else '')
+        return f'<th class="{"l" if c in left else ""}">{dot}{html.escape(str(c))}</th>'
+    def td(c, v):
+        cls = ('l ' if c in left else '') + ('fund' if str(c) in FUND_COLS or str(c).startswith('A. ') else '')
+        body = cells[c](v) if c in cells else html.escape(str(v))
+        return f'<td class="{cls}">{body}</td>'
+    head = ''.join(th(c) for c in df.columns)
+    body = ''.join(f'<tr><td class="{"rank" if rank else "l name"}">{html.escape(str(i))}</td>'
+                   + ''.join(td(c, v) for c, v in row.items()) + '</tr>' for i, row in df.iterrows())
+    return (f'<div class="tbl{" tall" if tall else ""}"><table class="ledger"><thead><tr><th></th>{head}</tr></thead>'
+            f'<tbody>{body}</tbody></table></div>')
 
 
 with tab_numbers:
@@ -534,7 +545,10 @@ with tab_holdings:
     with card('holdings', 'Holdings at each rebalance'):
         picks = mine['picks']
         junes = sorted(picks['formation'].unique())
-        june = st.select_slider('June', options=junes, value=junes[-1], format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
+        if st.session_state.get('june') not in junes:
+            st.session_state['june'] = junes[-1]
+        june = setting(st.select_slider, 'June', 'june', f"{pd.Timestamp(st.session_state['june']):%Y}", options=junes,
+                       format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
         held = picks[picks['formation'] == june].sort_values('score', ascending=False)
         turnover = mine['turnover']
         t_june = turnover.get(pd.Timestamp(june) + pd.offsets.MonthEnd(0), np.nan)
@@ -558,7 +572,11 @@ with tab_holdings:
             view['Versus base case'] = held['ticker'].map(lambda t: 'new' if t in new else '').values
             st.markdown(f'{len(new)} of these are not held in the base case that June'
                         + (f"; it held instead: {', '.join(gone['ticker'])}." if len(gone) else '.'))
-        st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Versus base case')), unsafe_allow_html=True)
+        chip = lambda t: f'<span class="chip">{html.escape(t)}</span>'
+        bar = lambda v: (f'<span class="score"><span class="bar"><span style="width:{max(0.0, min(1.0, float(v))) * 100:.0f}%">'
+                         f'</span></span>{v}</span>')
+        st.markdown(ledger(view, swatches=False, left=('Company', 'Ticker', 'Industry', 'Versus base case'),
+                           cells={'Ticker': chip, 'Score': bar}, rank=True, tall=True), unsafe_allow_html=True)
         st.markdown('<p class="note">Measures are those known on the formation date: three-year averages of the last '
                     'fiscal years, published at least 90 days earlier. A very high ROIC means the company runs on '
                     'almost no invested capital.</p>', unsafe_allow_html=True)
