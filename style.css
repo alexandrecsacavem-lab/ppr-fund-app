@@ -42,6 +42,7 @@ h1.headline { font-family: var(--display) !important; font-weight: 700; font-siz
 .note, .note p { color: var(--t3) !important; font-size: 14px !important; line-height: 1.5 !important; max-width: 640px; margin: 0; }
 .card-title { font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--t1); }
 .card-sub { font-size: 14px; font-weight: 500; color: var(--t3); margin-top: 4px; }
+h1.headline .hl { color: var(--acc); }
 @media (max-width: 640px) {
   h1.headline { font-size: 36px; }
   .lead, .prose p { font-size: 17px !important; }
@@ -75,7 +76,9 @@ h1.headline { font-family: var(--display) !important; font-weight: 700; font-siz
 .st-key-reset button:disabled, .st-key-reset button:disabled p { color: var(--t4) !important; background: transparent !important; }
 .group-title, [data-testid="stSidebar"] [data-testid="stExpander"] summary p {
   font-size: 13px !important; font-weight: 600 !important; color: var(--t3) !important; }
-.group-title { margin: 4px 0 0 4px; }
+.group-title { margin: 4px 0 4px 4px; line-height: 1.35; }
+[data-testid="stMarkdownContainer"]:has(.group-title) { margin-bottom: 0 !important; }
+[data-testid="stElementContainer"]:has(.group-title) { margin-bottom: 0 !important; }
 .st-key-grp_weights { background: var(--s1); border: 1px solid var(--hair); border-radius: 14px; padding: 16px; gap: 4px; }
 [data-testid="stSidebar"] [data-testid="stExpander"] details { background: var(--s1); border: 1px solid var(--hair); border-radius: 14px; }
 [data-testid="stSidebar"] [data-testid="stExpanderDetails"] { padding: 0 16px 16px 16px; gap: 4px; }

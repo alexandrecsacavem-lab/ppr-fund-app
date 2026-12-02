@@ -224,7 +224,8 @@ _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
 
 # --- Masthead ---------------------------------------------------------------------------------------------
 st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
-st.markdown('<h1 class="headline">A quality small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
+st.markdown('<h1 class="headline">A <span class="hl">quality</span> <span class="hl">small &amp; mid-cap</span> fund for '
+            'Portuguese retirement savers.</h1>',
             unsafe_allow_html=True)
 st.markdown(
     '<p class="lead"><span class="first">Every June the fund ranks US companies worth $0.5–10bn against their industry '
