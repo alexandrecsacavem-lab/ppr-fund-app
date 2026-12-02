@@ -48,7 +48,7 @@ def render(beats, growth):
 <!doctype html><html><head>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; padding: 0; background: #2B2D31; overflow: hidden; height: 100%; }
+  html, body { margin: 0; padding: 0; background: #000000; overflow: hidden; height: 100%; }
   #stage { position: relative; width: 100%; height: 100%; }
   canvas { position: absolute; top: 0; left: 0; width: 100%; }
   #frame { position: absolute; top: 0; }

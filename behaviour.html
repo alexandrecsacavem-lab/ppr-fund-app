@@ -1,0 +1,55 @@
+<!doctype html><html><body><script>
+// Runs inside a zero-height iframe. It installs a small script in the app page itself once (so timers and listeners
+// survive Streamlit replacing this iframe on the next run), then calls it with this run's figures.
+//   1. When a headline figure changed since the last run, count from the old value to the new one and tint it briefly.
+//   2. A frosted summary bar appears at the top once the reader has scrolled past the headline figures.
+const BAR = __BAR__, KPI = __KPI__;   // KPI is here so the iframe reloads whenever a figure changes
+(function () {
+  let host; try { host = window.parent; void host.document.body; } catch (e) { return; }
+  const doc = host.document;
+  if (!host.__ppr) {
+    const s = doc.createElement('script');
+    s.textContent = '(' + function () {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ease = k => 1 - Math.pow(1 - k, 3);
+      const bar = document.createElement('div');
+      bar.id = 'ppr-bar'; bar.setAttribute('aria-hidden', 'true');
+      bar.innerHTML = '<span class="b-left"></span><span class="b-right"></span>';
+      document.body.appendChild(bar);
+      function place() {
+        const kpis = document.querySelector('.kpis'), col = document.querySelector('[data-testid="stMainBlockContainer"]');
+        const hd = document.querySelector('header[data-testid="stHeader"]');
+        if (!kpis || !col || innerWidth < 641) { bar.classList.remove('on'); return; }
+        const top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, r = col.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(col).paddingLeft) || 0;
+        bar.style.left = (r.left + pad) + 'px'; bar.style.width = (r.width - 2 * pad) + 'px'; bar.style.top = (top + 8) + 'px';
+        const tab = document.querySelector('[data-testid="stTab"][aria-selected="true"]');
+        bar.querySelector('.b-right').textContent = tab ? tab.textContent.trim() : '';
+        bar.classList.toggle('on', kpis.getBoundingClientRect().bottom < top);
+      }
+      addEventListener('scroll', place, {passive: true, capture: true});
+      addEventListener('resize', place);
+      document.addEventListener('click', () => setTimeout(place, 50), true);
+      setInterval(place, 500);
+      function count() {
+        if (reduced) return;
+        for (const el of document.querySelectorAll('.kpi-num[data-from]')) {
+          if (el.dataset.done === el.dataset.v + '|' + el.dataset.from) continue;
+          el.dataset.done = el.dataset.v + '|' + el.dataset.from;
+          const a = parseFloat(el.dataset.from), b = parseFloat(el.dataset.v), t0 = performance.now();
+          el.classList.add('flash');
+          (function step() {
+            const k = Math.min(1, (performance.now() - t0) / 500);
+            el.textContent = '€' + (a + (b - a) * ease(k)).toFixed(2);
+            if (k < 1) requestAnimationFrame(step);
+          })();
+          setTimeout(() => el.classList.remove('flash'), 600);
+        }
+      }
+      window.__ppr = {update(barHtml) { bar.querySelector('.b-left').innerHTML = barHtml; count(); place(); }};
+    } + ')();';
+    doc.body.appendChild(s);
+  }
+  host.__ppr.update(BAR);
+})();
+</script></body></html>
