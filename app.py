@@ -37,6 +37,7 @@ HAIR = 'rgba(255,255,255,0.08)'
 BENCH1, BENCH2 = '#8E8E93', 'rgba(235,235,245,0.62)'
 INK, MUTED, RULE, PAPER = T1, T3, HAIR, BG                          # older names, still used by the charts
 YELLOW = ACCENT
+BODY_FONT = 'Inter'                                                 # charts (replaced in the chart restyle)
 FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif'
 DISPLAY = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Tight", "Inter", system-ui, sans-serif'
 COLORS = {'Your version': ACCENT, 'Opportunity set': BENCH1, 'Market (IJH+IJR)': BENCH2, 'Base case': ACCENT}
@@ -254,44 +255,60 @@ with st.container(key='sec_hero'):
             years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
 
 
-if is_base:
-    st.markdown('<div class="state">Base case: the rule as frozen on 28 November 2026, as reported in the notebook and the prospectus.</div>', unsafe_allow_html=True)
-else:
-    hedge_note = (' The market and the opportunity set are hedged as well; the base case remains unhedged.' if controls['hedged'] else '')
-    st.markdown(f'<div class="state">Adjusted: {"; ".join(describe_changes(controls))}. The base case is shown as a dashed line.{hedge_note}</div>',
-                unsafe_allow_html=True)
-
-fewest = int(mine['stats']['Fewest stocks held in a June'])
-if fewest < controls['n_stocks']:
-    st.warning(f"In some Junes, the gates and the industry limit left fewer companies than the {controls['n_stocks']} "
-               f"you asked for, so the fund held as few as {fewest} stocks.")
-
-# --- Headline figures -------------------------------------------------------------------------------------
+# --- Where the reader stands, and the headline figures ------------------------------------------------------
 growth = (1 + returns).cumprod()
 start = returns.index[0] - pd.offsets.MonthEnd(1)
 growth = pd.concat([pd.DataFrame(1.0, index=[start], columns=returns.columns), growth])
-
-cols = st.columns(4 if not is_base else 3)
-for col, name in zip(cols, shown):
-    r = returns[name]
-    cagr = (1 + r).prod() ** (12 / len(r)) - 1
-    who = {'Your version': 'Our fund' if is_base else 'Your version', 'Base case': 'Base case',
-           'Opportunity set': 'Opportunity set (whole universe)',
-           'Market (IJH+IJR)': 'Market: S&P 400 + 600 ETFs'}[name]
-    col.markdown(f'<div class="ledger-fig"><div class="who"><span class="swatch" style="background:{COLORS[name]}">'
-                 f'</span>{who}</div><div class="big">€{growth[name].iloc[-1]:.2f}</div>'
-                 f'<div class="small">from €1 · {cagr:.1%} a year</div></div>', unsafe_allow_html=True)
+cagr_of = lambda name: (1 + returns[name]).prod() ** (12 / len(returns[name])) - 1
 
 # Live check: the base case, rerun here, must reproduce the performance table the notebook saved
 nb_fund = data['results_base']['Fund'].astype(float)
 check_gap = (ours['stats'][nb_fund.index] - nb_fund).abs().max()
 run_date = data['meta'].get('run_date', 'an unknown date')
-if check_gap < 1e-9:
-    st.markdown(f'<p class="note" style="margin-top:-0.6rem">Base case reconciled to the notebook on every load '
-                f'· data from the notebook run of {run_date}</p>', unsafe_allow_html=True)
-else:
-    st.warning(f'The base case no longer matches the notebook (largest difference {check_gap:.1e}). The figures on this page '
-               f'should not be used until this is fixed.')
+
+
+def pill(diff, unit, against):
+    # A delta badge: ▲ and green when ahead, ▼ and red when behind; the sign is always written out too.
+    up = diff >= 0
+    txt = f'{diff:+.1f} pp' if unit == 'pp' else (f'+€{diff:.2f}' if up else f'−€{abs(diff):.2f}')
+    return f'<span class="delta {"up" if up else "down"} num">{"▲" if up else "▼"} {txt} vs {against}</span>'
+
+
+with st.container(key='sec_kpis'):
+    if is_base:
+        st.markdown('<div class="state">Base case: the rule as frozen on 28 November 2026, as reported in the notebook and the prospectus.</div>', unsafe_allow_html=True)
+    else:
+        hedge_note = (' The market and the opportunity set are hedged as well; the base case remains unhedged.' if controls['hedged'] else '')
+        st.markdown(f'<div class="state adjusted">Adjusted: {"; ".join(describe_changes(controls))}. The base case is shown as a dashed line.{hedge_note}</div>',
+                    unsafe_allow_html=True)
+
+    fewest = int(mine['stats']['Fewest stocks held in a June'])
+    if fewest < controls['n_stocks']:
+        st.warning(f"In some Junes, the gates and the industry limit left fewer companies than the {controls['n_stocks']} "
+                   f"you asked for, so the fund held as few as {fewest} stocks.")
+    if check_gap >= 1e-9:
+        st.warning(f'The base case no longer matches the notebook (largest difference {check_gap:.1e}). The figures on this page '
+                   f'should not be used until this is fixed.')
+
+    order = ['Your version'] + ([] if is_base else ['Base case']) + ['Opportunity set', 'Market (IJH+IJR)']
+    names = {'Your version': FUND_NAME, 'Base case': 'Base case', 'Opportunity set': 'Opportunity set (whole universe)',
+             'Market (IJH+IJR)': 'Market: S&P 400 + 600 ETFs'}
+    mkt_cagr = cagr_of('Market (IJH+IJR)')
+    cards = []
+    for name in order:
+        cagr, end = cagr_of(name), growth[name].iloc[-1]
+        if name == 'Market (IJH+IJR)':
+            badges = '<span class="delta flat">Benchmark</span>'
+        else:
+            badges = pill((cagr - mkt_cagr) * 100, 'pp', 'market')
+        if name == 'Your version' and not is_base:
+            badges += pill(end - growth['Base case'].iloc[-1], 'eur', 'base')
+        cls = {'Your version': '' if is_base else ' mine', 'Base case': ' base'}.get(name, '')
+        dot = {'Your version': ACCENT, 'Base case': T4, 'Opportunity set': BENCH1, 'Market (IJH+IJR)': BENCH2}[name]
+        cards.append(f'<div class="kpi{cls}"><div class="kpi-label"><span class="dot" style="background:{dot}"></span>'
+                     f'{names[name]}</div><div class="kpi-num num" data-kpi="{name}" data-v="{end:.4f}">€{end:.2f}</div>'
+                     f'<div class="kpi-sub num">{cagr:.1%} a year</div><div class="badges">{badges}</div></div>')
+    st.markdown(f'<div class="kpis n{len(cards)}">' + ''.join(cards) + '</div>', unsafe_allow_html=True)
 
 # Interpretation in words, written from the numbers
 st_mine = S.performance(returns['Your version'], returns['Market (IJH+IJR)'], rf_eur)
@@ -312,7 +329,9 @@ else:
 lines.append(f"The alpha of {st_mine['Alpha (annualised)']:.1%} a year has a t-statistic of {t:.2f}"
              + (", so twelve years of data cannot tell it apart from luck." if abs(t) < 2 else
                 ", large enough to be unlikely to be luck alone."))
-st.markdown('<div class="prose"><p>' + ' '.join(lines) + '</p></div>', unsafe_allow_html=True)
+with st.container(key='sec_story'):
+    st.markdown('<div class="prose"><p><span class="verdict">' + lines[0] + '</span> ' + ' '.join(lines[1:]) + '</p></div>',
+                unsafe_allow_html=True)
 
 
 # --- Charts -----------------------------------------------------------------------------------------------
@@ -598,9 +617,11 @@ with st.expander('Limits of this backtest'):
   every number against the notebook, are in the GitHub repository linked below.
 """)
 
-st.divider()
-st.markdown(f'<p class="note">A backtest, not a promise: past results, simulated with free data, do not predict '
-            f'future returns, and nothing here is investment advice. Built by Group AC for 2270 Financial Modeling '
-            f'at Nova SBE, with help from Claude (Anthropic) for the code.'
-            + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + '</p>',
-            unsafe_allow_html=True)
+reconciled = (f'Base case reconciled to the notebook on every load, with data from the notebook run of {run_date}.'
+              if check_gap < 1e-9 else '')
+with st.container(key='sec_footer'):
+    st.markdown(f'<footer class="foot"><p>A backtest, not a promise: past results, simulated with free data, do not predict '
+                f'future returns, and nothing here is investment advice. Built by Group AC for 2270 Financial Modeling '
+                f'at Nova SBE, with help from Claude (Anthropic) for the code.'
+                + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + f'</p><p>{reconciled}</p></footer>',
+                unsafe_allow_html=True)
