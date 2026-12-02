@@ -33,12 +33,22 @@ st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', la
                    initial_sidebar_state='auto')
 
 # --- Look and feel ----------------------------------------------------------------------------------------
-# Tokens: see DESIGN.md. Yellow is the fund and nothing else; green and red only mark better and worse.
-BG, S1, S2, S3 = '#000000', '#1C1C1E', '#2C2C2E', '#3A3A3C'
-T1, T2, T3, T4 = '#F5F5F7', '#D1D1D6', '#8E8E93', '#636366'
-ACCENT, POS, NEG = '#FFC93C', '#30D158', '#FF453A'
-HAIR = 'rgba(255,255,255,0.08)'
-BENCH1, BENCH2 = '#8E8E93', 'rgba(235,235,245,0.62)'
+# Tokens: see DESIGN.md. The accent is the fund and nothing else; green and red only mark better and worse.
+# Two looks, switched at the top of the page: dark (gold on black) and light (deep gold on white).
+st.session_state.setdefault('light', False)
+LIGHT = st.session_state['light']
+if not LIGHT:
+    BG, S1, S2, S3 = '#000000', '#1C1C1E', '#2C2C2E', '#3A3A3C'
+    T1, T2, T3, T4 = '#F5F5F7', '#D1D1D6', '#8E8E93', '#636366'
+    ACCENT, POS, NEG = '#FFC93C', '#30D158', '#FF453A'
+    HAIR, GRID, RULE_HOVER, ZERO = 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0.3)'
+    BENCH1, BENCH2, BEHIND, ACC_RGB = '#8E8E93', 'rgba(235,235,245,0.62)', '#48484A', '255,201,60'
+else:
+    BG, S1, S2, S3 = '#F5F5F7', '#FFFFFF', '#F2F2F7', '#E5E5EA'
+    T1, T2, T3, T4 = '#1D1D1F', '#3A3A3C', '#6E6E73', '#AEAEB2'
+    ACCENT, POS, NEG = '#D99A00', '#1B7F3B', '#C9302C'
+    HAIR, GRID, RULE_HOVER, ZERO = 'rgba(0,0,0,0.08)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.3)'
+    BENCH1, BENCH2, BEHIND, ACC_RGB = '#AEAEB2', '#636366', '#D1D1D6', '217,154,0'
 INK, MUTED, RULE, PAPER = T1, T3, HAIR, BG                          # older names, still used by the charts
 YELLOW = ACCENT
 BODY_FONT = 'Inter'                                                 # charts (replaced in the chart restyle)
@@ -52,6 +62,20 @@ INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Dur
 HERE = pathlib.Path(__file__).parent
 CSS = (HERE / 'style.css').read_text().replace('/*FONT*/', FONT).replace('/*DISPLAY*/', DISPLAY)
 st.markdown(f'<style>{CSS}</style>', unsafe_allow_html=True)
+if LIGHT:
+    st.markdown(f"""<style>:root {{
+  --bg: {BG}; --side: #FFFFFF; --s1: {S1}; --s2: {S2}; --s3: {S3}; --hair: {HAIR};
+  --t1: {T1}; --t2: {T2}; --t3: {T3}; --t4: {T4};
+  --acc: {ACCENT}; --acc-soft: rgba({ACC_RGB},0.16); --acc-text: #A87300;
+  --pos: {POS}; --pos-soft: rgba(52,199,89,0.14); --neg: {NEG}; --neg-soft: rgba(255,59,48,0.10);
+  --seg-on: #FFFFFF; --hover: rgba(0,0,0,0.03); --glass: rgba(255,255,255,0.72); --lift: rgba(255,255,255,0);
+}}
+[data-testid="stApp"], [data-testid="stHeader"] {{ color: {T1}; }}
+[data-testid="stSidebar"] {{ border-right: 1px solid rgba(0,0,0,0.08); }}
+[data-testid="stHeader"] button, [data-testid="stSidebarCollapseButton"] button {{ color: {T3}; }}
+:is(.st-key-lookback, .st-key-band) [data-testid="stButtonGroup"] button[aria-checked="true"] {{ box-shadow: 0 1px 3px rgba(0,0,0,0.12); }}
+[data-testid="stTooltipContent"], [data-testid="stTooltipContent"] * {{ color: {T2} !important; }}
+</style>""", unsafe_allow_html=True)
 
 
 # --- Data and cached runs ---------------------------------------------------------------------------------
@@ -223,7 +247,9 @@ _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
 
 
 # --- Masthead ---------------------------------------------------------------------------------------------
-st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
+with st.container(key='masthead', horizontal=True, vertical_alignment='center'):
+    st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
+    st.toggle('Light mode', key='light')
 st.markdown('<h1 class="headline">A <span class="hl">quality</span> <span class="hl">small &amp; mid-cap</span> fund for '
             'Portuguese retirement savers.</h1>',
             unsafe_allow_html=True)
@@ -243,7 +269,8 @@ with st.container(key='sec_hero'):
             beats=[('Built for the long run.', 'A PPR fund for Portuguese retirement savers.'),
                    ('US small and mid caps.', _picked),
                    ('Chosen on quality, every June.', 'Ranked on free cash flow, organic growth and return on capital.')],
-            final_caption=_last_beat[1], growth=_g, market=(1 + ours['market_eur']).cumprod())
+            final_caption=_last_beat[1], growth=_g, market=(1 + ours['market_eur']).cumprod(),
+            theme=dict(bg=BG, t1=T1, t3=T3, acc=ACCENT, acc_rgb=ACC_RGB, mkt=BENCH2))
     elif HERO == 'code':
         hero_code.render(
             beats=[
@@ -364,7 +391,7 @@ def style(chart, height=320):
             .configure_axis(labelColor=T3, labelFont=FONT, labelFontSize=12, labelFontWeight=500, title=None,
                             domain=False, ticks=False, labelPadding=8, labelAngle=0)
             .configure_axisX(grid=False)
-            .configure_axisY(grid=True, gridColor='rgba(255,255,255,0.06)', tickCount=5)
+            .configure_axisY(grid=True, gridColor=GRID, tickCount=5)
             .configure_legend(disable=True)
             .configure_text(font=FONT))
 
@@ -396,8 +423,8 @@ def line_chart(wide, label_fmt, y_axis, end_labels=True, height=320, area=None, 
     if area == 'below':
         layers.append(alt.Chart(fund).mark_area(clip=True, interpolate='monotone', color=alt.Gradient(
             gradient='linear', x1=1, x2=1, y1=1, y2=0,
-            stops=[alt.GradientStop(color='rgba(255,201,60,0)', offset=0),
-                   alt.GradientStop(color='rgba(255,201,60,0.22)', offset=1)])).encode(x=x, y=y, y2=alt.value(height)))
+            stops=[alt.GradientStop(color=f'rgba({ACC_RGB},0)', offset=0),
+                   alt.GradientStop(color=f'rgba({ACC_RGB},0.22)', offset=1)])).encode(x=x, y=y, y2=alt.value(height)))
     elif area == 'zero':
         layers.append(alt.Chart(fund).mark_area(color=ACCENT, opacity=0.10, interpolate='monotone').encode(
             x=x, y=y, y2=alt.datum(0)))
@@ -408,7 +435,7 @@ def line_chart(wide, label_fmt, y_axis, end_labels=True, height=320, area=None, 
         strokeDash=alt.StrokeDash('series:N', scale=sc(3), legend=None),
         order=alt.Order('rank:Q'))
     layers.append(lines.transform_calculate(rank=f'datum.series == "{FUND_NAME}" ? 9 : 0'))
-    rule = alt.Chart(flat).mark_rule(color='rgba(255,255,255,0.18)', strokeWidth=1).encode(
+    rule = alt.Chart(flat).mark_rule(color=RULE_HOVER, strokeWidth=1).encode(
         x='date:T', opacity=alt.condition(hover, alt.value(1), alt.value(0)),
         tooltip=[alt.Tooltip('date:T', title='Month', format='%B %Y')] +
                 [alt.Tooltip(f'{k}_txt:N', title=n) for n, k in keys.items()]).add_params(hover)
@@ -544,9 +571,9 @@ with tab_years:
         bars = alt.Chart(diff).mark_bar(cornerRadius=6).encode(
             x=alt.X('year:O', scale=alt.Scale(paddingInner=0.4, paddingOuter=0.2), axis=alt.Axis(labelOverlap='parity')),
             y=alt.Y('gap:Q', axis=alt.Axis(format='+.0%')),
-            color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[ACCENT, '#48484A']), legend=None),
+            color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[ACCENT, BEHIND]), legend=None),
             tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
-        zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color='rgba(255,255,255,0.3)', strokeWidth=1).encode(y='y:Q')
+        zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=ZERO, strokeWidth=1).encode(y='y:Q')
         ahead = int((diff['gap'] > 0).sum())
         st.markdown(f'{label.capitalize()} was ahead of the market in **{ahead} of {len(diff)}** calendar years. '
                     f'2014 covers July to December and 2026 January to October.')

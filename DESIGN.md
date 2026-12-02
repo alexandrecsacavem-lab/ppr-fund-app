@@ -64,3 +64,9 @@ count-ups, instant changes.
 
 The numbers are the design. Everything else steps back: one accent, quiet surfaces, labels in grey, so the eye goes
 to the fund's line and the figures that moved.
+
+## Light mode
+
+A "Light mode" switch at the top of the page swaps in a daylight set: page `#F5F5F7`, cards `#FFFFFF`, inner
+surfaces `#F2F2F7`, text `#1D1D1F` / `#3A3A3C` / `#6E6E73`, accent `#D99A00` for lines and fills and `#A87300`
+for accent text (for contrast on white), green `#1B7F3B`, red `#C9302C`, market line `#636366`.

@@ -18,9 +18,12 @@ import streamlit.components.v1 as components
 TRACK = 1100          # px of scrolling over which the line draws
 
 
-def render(beats, final_caption, growth, market):
+def render(beats, final_caption, growth, market, theme=None):
     # beats: three (headline_html, caption) pairs shown while the line draws; final_caption: shown at the end.
     # growth, market: monthly values of €1 (pandas Series on the same month-end index).
+    # theme: page colours (bg, t1, t3, acc, acc_rgb, mkt); defaults to the dark look.
+    th = dict(bg='#000000', t1='#F5F5F7', t3='#8E8E93', acc='#FFC93C', acc_rgb='255,201,60',
+              mkt='rgba(235,235,245,0.62)') | (theme or {})
     start = growth.index[0] - pd.offsets.MonthEnd(1)
     g = pd.concat([pd.Series([1.0], index=[start]), growth])
     m = pd.concat([pd.Series([1.0], index=[start]), market])
@@ -34,17 +37,17 @@ def render(beats, final_caption, growth, market):
 <style>
   :root { --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Tight", "Inter", system-ui, sans-serif;
           --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
-  html, body { margin: 0; padding: 0; background: #000000; overflow: hidden; }
+  html, body { margin: 0; padding: 0; background: __BG__; overflow: hidden; }
   #stage { position: relative; width: 100%; }
   #text { position: absolute; left: 0; top: 0; width: 40%; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 8px; box-sizing: border-box; }
   #count { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 7.4vw, 88px); line-height: 1; letter-spacing: -0.045em;
-           color: #F5F5F7; font-feature-settings: "tnum" 1, "cv11" 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #count .arrow { color: #FFC93C; font-weight: 600; margin: 0 0.06em; }
+           color: __T1__; font-feature-settings: "tnum" 1, "cv11" 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #count .arrow { color: __ACC__; font-weight: 600; margin: 0 0.06em; }
   #beats { position: relative; height: 8.5em; margin-top: 32px; }
   .beat { position: absolute; left: 0; top: 0; right: 0; opacity: 0; will-change: opacity, transform; }
-  .beat h2 { margin: 0; font-family: var(--display); font-weight: 650; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; color: #F5F5F7; }
+  .beat h2 { margin: 0; font-family: var(--display); font-weight: 650; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; color: __T1__; }
   .beat h2 em { font-style: normal; }
-  .beat p { margin: 8px 0 0 0; font-family: var(--font); font-size: 16px; line-height: 1.5; color: #8E8E93; max-width: 360px; }
+  .beat p { margin: 8px 0 0 0; font-family: var(--font); font-size: 16px; line-height: 1.5; color: __T3__; max-width: 360px; }
   canvas { position: absolute; top: 0; display: block; }
   .narrow #text { position: static; width: 100%; height: auto; display: block; }
   .narrow #beats { height: auto; margin-top: 12px; }
@@ -56,7 +59,7 @@ def render(beats, final_caption, growth, market):
 <div id="stage"><div id="text"><div id="count"></div><div id="beats"></div></div><canvas id="cv"></canvas></div>
 <script>
 const P = __PAYLOAD__;
-const ACC = '#FFC93C', MKT = 'rgba(235,235,245,0.62)', SEC = '#8E8E93';
+const ACC = '__ACC__', MKT = '__MKT__', SEC = '__T3__', BG = '__BG__';
 const stage = document.getElementById('stage'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const countEl = document.getElementById('count'), beatsEl = document.getElementById('beats');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -133,11 +136,11 @@ function draw(k) {                       // k: 0 → 1 over the whole animation
     const [ex, ey] = path(P.g, upto);
     ctx.lineTo(ex, G.b); ctx.lineTo(X(0), G.b); ctx.closePath();
     const grad = ctx.createLinearGradient(0, G.t, 0, G.b);
-    grad.addColorStop(0, 'rgba(255,201,60,0.22)'); grad.addColorStop(1, 'rgba(255,201,60,0)');
+    grad.addColorStop(0, 'rgba(__ACCRGB__,0.22)'); grad.addColorStop(1, 'rgba(__ACCRGB__,0)');
     ctx.fillStyle = grad; ctx.fill();
     path(P.g, upto); ctx.strokeStyle = ACC; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fillStyle = ACC; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = '#000000'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = BG; ctx.stroke();
     const n = Math.floor(upto), q = upto - n;
     setCount(n < N - 1 ? P.g[n] + (P.g[n + 1] - P.g[n]) * q : P.g[N - 1]);
   } else setCount(1);
@@ -208,4 +211,7 @@ if (host && window.frameElement && !reduced) {
   })();
 }
 </script></body></html>""".replace('__PAYLOAD__', payload)
+    for k, v in {'__BG__': th['bg'], '__T1__': th['t1'], '__T3__': th['t3'], '__ACC__': th['acc'],
+                 '__ACCRGB__': th['acc_rgb'], '__MKT__': th['mkt']}.items():
+        html = html.replace(k, v)
     components.html(html, height=540, scrolling=False)
