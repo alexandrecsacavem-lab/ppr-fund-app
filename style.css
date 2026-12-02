@@ -284,3 +284,4 @@ table.ledger tbody tr:hover td { background: rgba(255,255,255,0.03); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
+.st-key-card_suitability .note { margin-bottom: 8px; }

@@ -309,10 +309,7 @@ with st.container(key='sec_kpis'):
     cards = []
     for name in order:
         cagr, end = cagr_of(name), growth[name].iloc[-1]
-        if name == 'Market (IJH+IJR)':
-            badges = '<span class="delta flat">Benchmark</span>'
-        else:
-            badges = pill((cagr - mkt_cagr) * 100, 'pp', 'market')
+        badges = '' if name == 'Market (IJH+IJR)' else pill((cagr - mkt_cagr) * 100, 'pp', 'market')
         if name == 'Your version' and not is_base:
             badges += pill(end - growth['Base case'].iloc[-1], 'eur', 'base')
         cls = {'Your version': '' if is_base else ' mine', 'Base case': ' base'}.get(name, '')
@@ -544,7 +541,7 @@ with tab_years:
         diff['sign'] = np.where(diff['gap'] >= 0, 'ahead', 'behind')
         diff['txt'] = diff['gap'].map(lambda v: f'{100 * v:+.1f} pts')
         bars = alt.Chart(diff).mark_bar(cornerRadius=6).encode(
-            x=alt.X('year:O', scale=alt.Scale(paddingInner=0.4, paddingOuter=0.2)),
+            x=alt.X('year:O', scale=alt.Scale(paddingInner=0.4, paddingOuter=0.2), axis=alt.Axis(labelOverlap='parity')),
             y=alt.Y('gap:Q', axis=alt.Axis(format='+.0%')),
             color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[ACCENT, '#48484A']), legend=None),
             tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
