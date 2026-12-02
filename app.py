@@ -16,12 +16,14 @@ import importlib
 
 import hero
 import hero_code
+import hero_line
 import strategy as S
 
 importlib.reload(hero)          # Streamlit Cloud can keep an old copy of hero.py after an update
 importlib.reload(hero_code)
+importlib.reload(hero_line)
 
-HERO = 'code'       # opening animation: 'code' (coins drawn from the data), 'video' (the AI-generated video) or None
+HERO = 'line'       # opening animation: 'line' (the fund's line), 'code' (coin stacks), 'video' (AI video) or None
 REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
 NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
 
@@ -233,7 +235,13 @@ st.markdown(
 _last_beat = (f'€1 <em>→</em> €{_g.iloc[-1]:.2f}', f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.')
 _picked = (f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.')
 with st.container(key='sec_hero'):
-    if HERO == 'code':
+    if HERO == 'line':
+        hero_line.render(
+            beats=[('Built for the long run.', 'A PPR fund for Portuguese retirement savers.'),
+                   ('US small and mid caps.', _picked),
+                   ('Chosen on quality, every June.', 'Ranked on free cash flow, organic growth and return on capital.')],
+            final_caption=_last_beat[1], growth=_g, market=(1 + ours['market_eur']).cumprod())
+    elif HERO == 'code':
         hero_code.render(
             beats=[
                 (-1.0, 1.15, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
