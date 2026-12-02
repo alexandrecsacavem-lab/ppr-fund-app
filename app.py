@@ -5,12 +5,14 @@ All calculations come from strategy.py, which copies the notebook's functions; t
 exported after a full run. Run locally with:  streamlit run app.py
 """
 import html
+import json
 import pathlib
 
 import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import importlib
 
@@ -302,6 +304,8 @@ with st.container(key='sec_kpis'):
     names = {'Your version': FUND_NAME, 'Base case': 'Base case', 'Opportunity set': 'Opportunity set (whole universe)',
              'Market (IJH+IJR)': 'Market: S&P 400 + 600 ETFs'}
     mkt_cagr = cagr_of('Market (IJH+IJR)')
+    prev_kpi = st.session_state.get('_kpi', {})                      # values shown on the previous run
+    now_kpi = {}
     cards = []
     for name in order:
         cagr, end = cagr_of(name), growth[name].iloc[-1]
@@ -313,10 +317,16 @@ with st.container(key='sec_kpis'):
             badges += pill(end - growth['Base case'].iloc[-1], 'eur', 'base')
         cls = {'Your version': '' if is_base else ' mine', 'Base case': ' base'}.get(name, '')
         dot = {'Your version': ACCENT, 'Base case': T4, 'Opportunity set': BENCH1, 'Market (IJH+IJR)': BENCH2}[name]
+        now_kpi[name] = round(float(end), 4)
+        moved = name in prev_kpi and abs(prev_kpi[name] - now_kpi[name]) >= 0.005
+        frm = f' data-from="{prev_kpi[name]:.4f}"' if moved else ''
         cards.append(f'<div class="kpi{cls}"><div class="kpi-label"><span class="dot" style="background:{dot}"></span>'
-                     f'{names[name]}</div><div class="kpi-num num" data-kpi="{name}" data-v="{end:.4f}">€{end:.2f}</div>'
+                     f'{names[name]}</div><div class="kpi-num num" data-kpi="{name}" data-v="{end:.4f}"{frm}>€{end:.2f}</div>'
                      f'<div class="kpi-sub num">{cagr:.1%} a year</div><div class="badges">{badges}</div></div>')
     st.markdown(f'<div class="kpis n{len(cards)}">' + ''.join(cards) + '</div>', unsafe_allow_html=True)
+    st.session_state['_kpi'] = now_kpi
+    bar_text = (f'{FUND_NAME} <b>€{growth["Your version"].iloc[-1]:.2f}</b> '
+                + pill((cagr_of('Your version') - mkt_cagr) * 100, 'pp', 'market'))
 
 # Interpretation in words, written from the numbers
 st_mine = S.performance(returns['Your version'], returns['Market (IJH+IJR)'], rf_eur)
@@ -703,3 +713,9 @@ with st.container(key='sec_footer'):
                 f'at Nova SBE, with help from Claude (Anthropic) for the code.'
                 + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + f'</p><p>{reconciled}</p></footer>',
                 unsafe_allow_html=True)
+
+
+# --- Small behaviours in the page: number transitions when settings change, and the sticky summary bar ------------
+with st.container(key='behaviour'):
+    components.html((HERE / 'behaviour.html').read_text()
+                    .replace('__KPI__', json.dumps(now_kpi)).replace('__BAR__', json.dumps(bar_text)), height=0)

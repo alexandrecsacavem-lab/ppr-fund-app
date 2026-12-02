@@ -181,7 +181,7 @@ function cleanup() {
 }
 window.addEventListener('pagehide', cleanup); window.addEventListener('unload', cleanup);
 
-let cur = 0, target = 0;
+let cur = 0, target = 0, first = true;
 function setup() {
   layout();
   if (narrow || reduced || !host || !window.frameElement) { staticFinal(); layout(); staticFinal(); }
@@ -199,6 +199,7 @@ if (host && window.frameElement && !reduced) {
       const top = box.getBoundingClientRect().top;
       target = clamp(((header + 24) - top) / P.track, 0, 1) / 0.92;   // the end holds for the last 8% of the scroll
       target = Math.min(1, target);
+      if (first) { cur = target; first = false; }              // on (re)load, start where the reader already is
       cur += (target - cur) * 0.14;
       if (Math.abs(target - cur) < 0.0008) cur = target;
       draw(cur); text(cur);

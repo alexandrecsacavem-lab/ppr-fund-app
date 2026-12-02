@@ -171,7 +171,8 @@ h1.headline { font-family: var(--display) !important; font-weight: 700; font-siz
 .st-key-sec_story { margin-top: 48px; }
 .st-key-sec_footer { border-top: 1px solid var(--hair); padding-top: 48px; }
 .foot p { font-size: 12px !important; line-height: 1.5 !important; color: var(--t3) !important; max-width: 640px; margin: 0 0 8px 0; }
-.foot a { color: var(--t2); }
+.foot a { color: var(--t2); text-decoration: none !important; }
+.foot a:hover { text-decoration: underline !important; }
 
 /* ---------- 5. Tabs as one segmented control ---------- */
 .st-key-sec_tabs [data-testid="stTabs"] [role="tablist"] {
@@ -264,3 +265,22 @@ table.ledger tbody tr:hover td { background: rgba(255,255,255,0.03); }
 .s-bar { height: 4px; border-radius: 2px; background: var(--s3); margin-top: 16px; overflow: hidden; }
 .s-bar span { display: block; height: 100%; border-radius: 2px; }
 @media (max-width: 640px) { .savers { grid-template-columns: 1fr; } }
+
+/* ---------- 9. Reacting to changes ---------- */
+[data-stale="true"] { opacity: 0.6; transition: opacity 150ms var(--ease); }
+[data-testid="stHeader"]::before { content: ""; position: absolute; top: 0; left: 0; height: 2px; width: 0; background: var(--acc);
+  opacity: 0; transition: opacity 150ms var(--ease); z-index: 1000; }
+[data-testid="stApp"]:has([data-stale="true"]) [data-testid="stHeader"]::before { opacity: 1; animation: progress 1.6s var(--ease) forwards; }
+@keyframes progress { from { width: 0; } to { width: 85%; } }
+.st-key-behaviour { height: 0; overflow: hidden; margin: 0 !important; }
+#ppr-bar { position: fixed; z-index: 999990; height: 52px; box-sizing: border-box; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; padding: 0 20px; border-radius: 14px; border: 1px solid var(--hair);
+  background: rgba(0,0,0,0.6); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--t3); opacity: 0; transform: translateY(-4px);
+  pointer-events: none; transition: opacity 250ms var(--ease), transform 250ms var(--ease); font-variant-numeric: tabular-nums; }
+#ppr-bar.on { opacity: 1; transform: none; }
+#ppr-bar b { color: var(--t1); font-weight: 700; margin: 0 8px 0 4px; }
+#ppr-bar .b-right { color: var(--t2); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
