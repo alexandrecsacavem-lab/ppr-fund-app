@@ -172,3 +172,36 @@ h1.headline { font-family: var(--display) !important; font-weight: 700; font-siz
 .st-key-sec_footer { border-top: 1px solid var(--hair); padding-top: 48px; }
 .foot p { font-size: 12px !important; line-height: 1.5 !important; color: var(--t3) !important; max-width: 640px; margin: 0 0 8px 0; }
 .foot a { color: var(--t2); }
+
+/* ---------- 5. Tabs as one segmented control ---------- */
+.st-key-sec_tabs [data-testid="stTabs"] [role="tablist"] {
+  display: inline-flex; width: auto; max-width: 100%; gap: 4px; padding: 4px; background: var(--s1); border-radius: 12px;
+  border: none; box-shadow: none; overflow-x: auto; scrollbar-width: none; }
+.st-key-sec_tabs [data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar { display: none; }
+.st-key-sec_tabs [data-testid="stTabs"] [role="tablist"]::before, .st-key-sec_tabs [data-testid="stTabs"] [role="tablist"]::after { display: none; }
+.st-key-sec_tabs [data-testid="stTab"] { height: auto; padding: 8px 14px; border-radius: 9px; flex: 0 0 auto;
+  transition: background 250ms var(--ease), color 250ms var(--ease); }
+.st-key-sec_tabs [data-testid="stTab"] > div:not([data-testid]) { display: none; }      /* the underline */
+.st-key-sec_tabs [data-testid="stTab"] p { font-size: 14px !important; font-weight: 600; color: var(--t3) !important; white-space: nowrap; }
+.st-key-sec_tabs [data-testid="stTab"]:hover p { color: var(--t2) !important; }
+.st-key-sec_tabs [data-testid="stTab"][aria-selected="true"] { background: var(--s2); }
+.st-key-sec_tabs [data-testid="stTab"][aria-selected="true"] p { color: var(--t1) !important; }
+.st-key-sec_tabs [data-testid="stTab"]:active { transform: scale(0.98); }
+.st-key-sec_tabs [data-testid="stTabPanel"] { padding-top: 16px; }
+.st-key-sec_tabs [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] { gap: 16px; }
+
+/* ---------- 5b. Chart cards, legends, tooltips ---------- */
+.card-head { margin-bottom: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 -4px 0; }
+.lg { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--t2); }
+.lg-dot { width: 6px; height: 6px; border-radius: 50%; }
+.lg-dot.dash { width: 12px; height: 0; border-radius: 0; background: none !important; border-top: 1.5px dashed rgba(255,201,60,0.6); }
+#vg-tooltip-element { background: var(--s2) !important; border: 1px solid var(--hair) !important; border-radius: 10px !important;
+  box-shadow: none !important; padding: 8px 10px !important; font-family: var(--font) !important; font-size: 12px !important;
+  color: var(--t2) !important; font-variant-numeric: tabular-nums; }
+#vg-tooltip-element table tr td.key { color: var(--t3) !important; font-weight: 500; padding-right: 12px; }
+#vg-tooltip-element table tr td.value { color: var(--t1) !important; text-align: right; }
+[data-testid="stMain"] [data-testid="stExpander"] details { background: var(--s1); border: 1px solid var(--hair); border-radius: 14px; }
+[data-testid="stMain"] [data-testid="stExpander"] summary p { font-size: 15px !important; font-weight: 600 !important; color: var(--t1) !important; }
+[data-testid="stMain"] [data-testid="stExpanderDetails"] { padding: 0 16px 16px 16px; }
+[data-testid="stMain"] [data-testid="stExpanderDetails"] li, [data-testid="stMain"] [data-testid="stExpanderDetails"] p { font-size: 15px; }

@@ -335,18 +335,34 @@ with st.container(key='sec_story'):
 
 
 # --- Charts -----------------------------------------------------------------------------------------------
-def style(chart, height=360):
-    return (chart.properties(height=height, background='transparent', padding={'left': 5, 'top': 5, 'right': 60, 'bottom': 5})
+LINE = {'Your version': (ACCENT, 2.5, 1.0, [1, 0]), 'Our fund': (ACCENT, 2.5, 1.0, [1, 0]),
+        'Opportunity set': (BENCH1, 1.5, 1.0, [1, 0]), 'Market (IJH+IJR)': (BENCH2, 1.5, 1.0, [1, 0]),
+        'Base case': (ACCENT, 1.5, 0.5, [5, 4])}                    # colour, width, opacity, dash
+
+
+def style(chart, height=320):
+    # One look for every chart: no axis titles (units go in the card's subtitle), quiet y grid, no ticks or domain.
+    return (chart.properties(height=height, background='transparent',
+                             padding={'left': 0, 'top': 8, 'right': 64, 'bottom': 8})
             .configure_view(stroke=None)
-            .configure_axis(labelColor=MUTED, titleColor=MUTED, gridColor=RULE, domainColor=RULE, tickColor=RULE,
-                            labelFont=BODY_FONT, titleFont=BODY_FONT, labelFontSize=12, titleFontWeight='normal')
-            .configure_legend(labelColor=INK, labelFont=BODY_FONT, labelFontSize=12, orient='top', title=None,
-                              symbolType='stroke', symbolStrokeWidth=3)
-            .configure_text(font=BODY_FONT))
+            .configure_axis(labelColor=T3, labelFont=FONT, labelFontSize=12, labelFontWeight=500, title=None,
+                            domain=False, ticks=False, labelPadding=8, labelAngle=0)
+            .configure_axisX(grid=False)
+            .configure_axisY(grid=True, gridColor='rgba(255,255,255,0.06)', tickCount=5)
+            .configure_legend(disable=True)
+            .configure_text(font=FONT))
 
 
-def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
+def legend(names):
+    # The chart's key, in HTML above it: a dot and a name per line (dashed lines get a dashed swatch).
+    items = ''.join(f'<span class="lg"><span class="lg-dot{" dash" if n == "Base case" else ""}" '
+                    f'style="background:{LINE[n][0]}"></span>{html.escape(n)}</span>' for n in names)
+    st.markdown(f'<div class="legend">{items}</div>', unsafe_allow_html=True)
+
+
+def line_chart(wide, label_fmt, y_axis, end_labels=True, height=320, area=None, mark_worst=False):
     # Lines with direct labels at the end and one hover readout listing every series at the hovered month.
+    # area='below' fills under the fund's line to the bottom of the chart; area='zero' fills from 0 down to it.
     wide = wide[[c for c in wide.columns if c in shown]].rename(columns={'Your version': FUND_NAME})
     names = list(wide.columns)
     keys = {n: f's{i}' for i, n in enumerate(names)}
@@ -354,57 +370,83 @@ def line_chart(wide, fmt, y_title, label_fmt, end_labels=True):
     for n, k in keys.items():
         flat[f'{k}_txt'] = wide[n].map(label_fmt).values
     long = wide[names].rename_axis('date').reset_index().melt('date', var_name='series', value_name='value')
+    sc = lambda i: alt.Scale(domain=names, range=[LINE[n][i] for n in names])
 
-    domain = names
-    color = alt.Color('series:N', scale=alt.Scale(domain=domain, range=[COLORS[n] for n in domain]),
-                      legend=alt.Legend(title=None))
-    dash = alt.StrokeDash('series:N', scale=alt.Scale(domain=domain, range=[[6, 4] if n == 'Base case' else [1, 0] for n in domain]),
-                          legend=None)
-    x = alt.X('date:T', title=None, axis=alt.Axis(format='%Y', tickCount=12))
-    y = alt.Y('value:Q', title=y_title, axis=alt.Axis(format=fmt), scale=alt.Scale(zero=False))
+    x = alt.X('date:T', axis=alt.Axis(format='%Y', tickCount=7, grid=False))
+    y = alt.Y('value:Q', axis=y_axis, scale=alt.Scale(zero=False), stack=None)
     hover = alt.selection_point(nearest=True, on='pointerover', fields=['date'], empty=False, clear='pointerout')
-
-    lines = alt.Chart(long).mark_line(strokeWidth=2).encode(x=x, y=y, color=color, strokeDash=dash)
-    dots = alt.Chart(long).mark_point(filled=True, size=60, stroke=PAPER, strokeWidth=2).encode(
-        x=x, y=y, color=color, opacity=alt.condition(hover, alt.value(1), alt.value(0)))
-    rule = alt.Chart(flat).mark_rule(color=MUTED, strokeWidth=1).encode(
-        x='date:T', opacity=alt.condition(hover, alt.value(0.5), alt.value(0)),
+    layers = []
+    fund = long[long['series'] == FUND_NAME]
+    if area == 'below':
+        layers.append(alt.Chart(fund).mark_area(clip=True, interpolate='monotone', color=alt.Gradient(
+            gradient='linear', x1=1, x2=1, y1=1, y2=0,
+            stops=[alt.GradientStop(color='rgba(255,201,60,0)', offset=0),
+                   alt.GradientStop(color='rgba(255,201,60,0.22)', offset=1)])).encode(x=x, y=y, y2=alt.value(height)))
+    elif area == 'zero':
+        layers.append(alt.Chart(fund).mark_area(color=ACCENT, opacity=0.10, interpolate='monotone').encode(
+            x=x, y=y, y2=alt.datum(0)))
+    lines = alt.Chart(long).mark_line(strokeCap='round', strokeJoin='round', interpolate='monotone').encode(
+        x=x, y=y, color=alt.Color('series:N', scale=sc(0), legend=None),
+        strokeWidth=alt.StrokeWidth('series:N', scale=sc(1), legend=None),
+        opacity=alt.Opacity('series:N', scale=sc(2), legend=None),
+        strokeDash=alt.StrokeDash('series:N', scale=sc(3), legend=None),
+        order=alt.Order('rank:Q'))
+    layers.append(lines.transform_calculate(rank=f'datum.series == "{FUND_NAME}" ? 9 : 0'))
+    rule = alt.Chart(flat).mark_rule(color='rgba(255,255,255,0.18)', strokeWidth=1).encode(
+        x='date:T', opacity=alt.condition(hover, alt.value(1), alt.value(0)),
         tooltip=[alt.Tooltip('date:T', title='Month', format='%B %Y')] +
                 [alt.Tooltip(f'{k}_txt:N', title=n) for n, k in keys.items()]).add_params(hover)
-    last = long[long['date'] == long['date'].max()].sort_values('value').copy()
-    last['txt'] = last['value'].map(label_fmt)
-    gap = 0.045 * (long['value'].max() - long['value'].min())          # keep end labels at least this far apart
-    ly = list(last['value'])
-    for i in range(1, len(ly)):
-        ly[i] = max(ly[i], ly[i - 1] + gap)
-    last['label_y'] = ly
-    ends = alt.Chart(last).mark_text(align='left', dx=6, fontSize=12, color=INK).encode(
-        x=x, y=alt.Y('label_y:Q'), text='txt:N')
-    return lines + dots + rule + ends if end_labels else lines + dots + rule
+    dots = alt.Chart(long).mark_point(filled=True, size=49, stroke=BG, strokeWidth=2, opacity=1).encode(
+        x=x, y=y, color=alt.Color('series:N', scale=sc(0), legend=None),
+        opacity=alt.condition(hover, alt.value(1), alt.value(0)))
+    layers += [rule, dots]
+    if end_labels:
+        last = long[long['date'] == long['date'].max()].sort_values('value').copy()
+        last['txt'] = last['value'].map(label_fmt)
+        gap = 0.05 * (long['value'].max() - long['value'].min())          # keep end labels at least this far apart
+        ly = list(last['value'])
+        for i in range(1, len(ly)):
+            ly[i] = max(ly[i], ly[i - 1] + gap)
+        last['label_y'] = ly
+        layers.append(alt.Chart(last).mark_text(align='left', dx=8, fontSize=12, fontWeight=600).encode(
+            x=x, y=alt.Y('label_y:Q'), text='txt:N', color=alt.Color('series:N', scale=sc(0), legend=None)))
+    if mark_worst:
+        w = fund.loc[[fund['value'].idxmin()]].copy()
+        w['txt'] = f"{w['value'].iloc[0]:.0%}, {w['date'].iloc[0]:%B %Y}"
+        layers.append(alt.Chart(w).mark_point(filled=True, size=49, color=ACCENT, stroke=BG, strokeWidth=2, opacity=1)
+                      .encode(x=x, y=y))
+        layers.append(alt.Chart(w).mark_text(align='left', baseline='middle', dx=10, fontSize=12, fontWeight=500, color=T2)
+                      .encode(x=x, y=y, text='txt:N'))
+    return alt.layer(*layers), names
 
 
-def section(eyebrow, title):
-    # Heading of a card: a small yellow label above a white title.
-    st.markdown(f'<div class="eyebrow">{eyebrow}</div><div class="sec-title">{title}</div>', unsafe_allow_html=True)
+def card(key, title, sub=None):
+    # A page card: title, optional one-line subtitle (where the unit goes), then whatever is put inside it.
+    c = st.container(key=f'card_{key}')
+    c.markdown(f'<div class="card-head"><div class="card-title">{title}</div>'
+               + (f'<div class="card-sub">{sub}</div>' if sub else '') + '</div>', unsafe_allow_html=True)
+    return c
 
 
-tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver = st.tabs(
-    ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver'])
+with st.container(key='sec_tabs'):
+    tab_growth, tab_numbers, tab_years, tab_holdings, tab_saver = st.tabs(
+        ['Growth of €1', 'The numbers', 'Year by year', 'What it bought', 'For a saver'])
 
 with tab_growth:
-    with st.container(border=True):
-        section('Performance', 'Growth of €1')
-        st.altair_chart(style(line_chart(growth, '.1f', 'value of €1 (EUR)', lambda v: f'€{v:.2f}')),
-                        width='stretch', theme=None)
+    with card('growth', 'Growth of €1', 'Value of €1, in euros'):
+        chart, names = line_chart(growth, lambda v: f'€{v:.2f}', alt.Axis(labelExpr="'€' + datum.label"), area='below')
+        legend(names)
+        st.altair_chart(style(chart), width='stretch', theme=None)
         st.markdown('<p class="note">All lines start at €1 on 30 June 2014 and are in euros, after trading costs and the '
                     'management fee. The ETFs pay only their own small fees, already in their prices, so the comparison '
                     'is the one a saver actually faces.</p>', unsafe_allow_html=True)
 
-    with st.container(border=True):
-        section('Risk', 'Drawdowns from previous peak')
+    with card('drawdown', 'Drawdowns from previous peak', 'Fall below the previous peak'):
         dd = growth / growth.cummax().clip(lower=1) - 1
-        st.altair_chart(style(line_chart(dd, '.0%', 'below previous peak', lambda v: f'{v:.0%}', end_labels=False), height=240),
-                        width='stretch', theme=None)
+        chart, names = line_chart(dd, lambda v: f'{v:.0%}', alt.Axis(format='.0%'), end_labels=False, area='zero',
+                                  mark_worst=True)
+        legend(names)
+        st.altair_chart(style(chart, height=240), width='stretch', theme=None)
         worst = dd['Your version'].idxmin()
         st.markdown(f'<p class="note">The deepest fall for {label} was {dd["Your version"].min():.0%}, in '
                     f'{worst:%B %Y}. A saver who had invested at the previous peak would have seen that loss before '
@@ -432,8 +474,7 @@ def ledger(df, swatches=True, left=()):
 
 
 with tab_numbers:
-    with st.container(border=True):
-        section('Performance', 'Risk and return')
+    with card('risk', 'Risk and return'):
         mkt = returns['Market (IJH+IJR)']
         table = pd.DataFrame({n: S.performance(returns[n], mkt, rf_eur) for n in shown})
         table.loc[['Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio'], 'Market (IJH+IJR)'] = np.nan
@@ -442,8 +483,7 @@ with tab_numbers:
         st.markdown('Measured against the market benchmark, from monthly euro returns after costs and fees, July 2014 to October 2026.')
         st.markdown(ledger(shown_table), unsafe_allow_html=True)
 
-    with st.container(border=True):
-        section('Selection', 'Against the opportunity set')
+    with card('selection', 'Against the opportunity set'):
         sel = S.performance(returns['Your version'], returns['Opportunity set'], rf_eur)
         sel = sel[['Beta', 'Alpha (annualised)', 'Alpha t-statistic', 'Tracking error', 'Information ratio']]
         st.markdown(f'Against the opportunity set, which holds every company in the universe with the same costs and fee, '
@@ -469,18 +509,17 @@ with tab_numbers:
 """)
 
 with tab_years:
-    with st.container(border=True):
-        section('Calendar years', 'Year-by-year returns')
+    with card('years', 'Year-by-year returns', 'Ahead of the market, in percentage points'):
         yearly = (1 + returns[shown]).groupby(returns.index.year).prod() - 1
         diff = (yearly['Your version'] - yearly['Market (IJH+IJR)']).rename('gap').rename_axis('year').reset_index()
         diff['sign'] = np.where(diff['gap'] >= 0, 'ahead', 'behind')
         diff['txt'] = diff['gap'].map(lambda v: f'{100 * v:+.1f} pts')
-        bars = alt.Chart(diff).mark_bar(cornerRadiusEnd=3, size=28).encode(
-            x=alt.X('year:O', title=None, axis=alt.Axis(labelAngle=0)),
-            y=alt.Y('gap:Q', title='ahead of the market (percentage points)', axis=alt.Axis(format='+.0%')),
-            color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[YELLOW, '#6E7178']), legend=None),
+        bars = alt.Chart(diff).mark_bar(cornerRadius=6).encode(
+            x=alt.X('year:O', scale=alt.Scale(paddingInner=0.4, paddingOuter=0.2)),
+            y=alt.Y('gap:Q', axis=alt.Axis(format='+.0%')),
+            color=alt.Color('sign:N', scale=alt.Scale(domain=['ahead', 'behind'], range=[ACCENT, '#48484A']), legend=None),
             tooltip=[alt.Tooltip('year:O', title='Year'), alt.Tooltip('txt:N', title='Ahead of the market')])
-        zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color=INK, strokeWidth=1).encode(y='y:Q')
+        zero = alt.Chart(pd.DataFrame({'y': [0]})).mark_rule(color='rgba(255,255,255,0.3)', strokeWidth=1).encode(y='y:Q')
         ahead = int((diff['gap'] > 0).sum())
         st.markdown(f'{label.capitalize()} was ahead of the market in **{ahead} of {len(diff)}** calendar years. '
                     f'2014 covers July to December and 2026 January to October.')
@@ -492,8 +531,7 @@ with tab_years:
         st.markdown(ledger(table), unsafe_allow_html=True)
 
 with tab_holdings:
-    with st.container(border=True):
-        section('Portfolio', 'Holdings at each rebalance')
+    with card('holdings', 'Holdings at each rebalance'):
         picks = mine['picks']
         junes = sorted(picks['formation'].unique())
         june = st.select_slider('June', options=junes, value=junes[-1], format_func=lambda d: pd.Timestamp(d).strftime('%Y'))
@@ -526,8 +564,7 @@ with tab_holdings:
                     'almost no invested capital.</p>', unsafe_allow_html=True)
 
 with tab_saver:
-    with st.container(border=True):
-        section('Suitability', 'Is this fund for you?')
+    with card('suitability', 'Is this fund for you?'):
         st.markdown('<p class="note">Three questions. Nothing you enter is stored; the answers only decide what this page '
                     'says.</p>', unsafe_allow_html=True)
         q1, q2, q3 = st.columns(3)
@@ -568,8 +605,7 @@ with tab_saver:
                              'the PPR still lowers the tax on gains to 8%, but its main advantage is gone.')
                 st.markdown(f'<div class="state" style="border-left-color:#FFC93C">{text}</div>', unsafe_allow_html=True)
 
-    with st.container(border=True):
-        section('Outcome', 'What a saver ends up with')
+    with card('outcome', 'What a saver ends up with'):
         s1, s2 = st.columns(2)
         yearly = s1.slider('Paid in each year', 500, 5000, step=100, value=S.PPR_CONTRIBUTION, format='€%d',
                            key='yearly', help='Paid in twelve monthly instalments.')
