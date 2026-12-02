@@ -99,39 +99,71 @@ def reset():
 
 pct = lambda bp: f'{bp / 100:.2f}%'
 at_base = {k: st.session_state[k] for k in BASE} == BASE
+CHANGED = [k for k in BASE if st.session_state[k] != BASE[k]]
+
+
+def row(label, key=None, value='', hint=None):
+    # One settings row: the label on the left, the current value on the right (yellow once it differs from the base).
+    tip = (f'<span class="hint" tabindex="0" role="img" aria-label="{html.escape(hint)}" '
+           f'data-tip="{html.escape(hint)}">?</span>') if hint else ''
+    cls = 'val num changed' if key in CHANGED else 'val num'
+    st.markdown(f'<div class="srow"><span class="slabel">{label}{tip}</span><span class="{cls}">{value}</span></div>',
+                unsafe_allow_html=True)
+
+
+def setting(kind, label, key, shown, hint=None, **kw):
+    # A labelled control whose own label is hidden: the row above carries the label and the value.
+    row(label, key, shown, hint)
+    return kind(label, key=key, label_visibility='collapsed', **kw)
+
+
 with st.sidebar:
-    st.markdown('<div class="side-title">Strategy settings</div>'
-                '<div class="side-sub">Base case · frozen 28 Nov 2026</div>', unsafe_allow_html=True)
-    st.button('Reset to base case', on_click=reset, width='stretch', disabled=at_base)
+    with st.container(key='side_head', horizontal=True, vertical_alignment='center', gap='small'):
+        n = len(CHANGED)
+        status = ('<span class="status">Base case</span>' if not n else
+                  f'<span class="status changed">{n} change{"s" if n > 1 else ""}</span>')
+        st.markdown(f'<div class="side-head"><span class="side-title">Strategy</span>{status}</div>',
+                    unsafe_allow_html=True)
+        st.button('Reset', on_click=reset, type='tertiary', disabled=at_base, key='reset')
 
-    st.markdown('<div class="side-label">Scoring weights</div>', unsafe_allow_html=True)
-    st.slider('FCF yield', 0, 100, step=5, key='w_fcf', format='%d%%')
-    st.slider('Organic revenue growth', 0, 100, step=5, key='w_growth', format='%d%%')
-    st.slider('Return on invested capital', 0, 100, step=5, key='w_roic', format='%d%%')
-    st.slider('Low leverage (net debt / EBITDA)', 0, 100, step=5, key='w_debt', format='%d%%',
-              help='Not scored in the base case; leverage is a gate (net debt / EBITDA of 3x or less).')
-    st.caption('Percentile ranks within each industry. Weights are normalised to 100%.')
+    st.markdown('<div class="group-title">Scoring weights</div>', unsafe_allow_html=True)
+    with st.container(key='grp_weights'):
+        ss = st.session_state
+        setting(st.slider, 'FCF yield', 'w_fcf', f"{ss['w_fcf']}%", min_value=0, max_value=100, step=5)
+        setting(st.slider, 'Organic revenue growth', 'w_growth', f"{ss['w_growth']}%", min_value=0, max_value=100, step=5)
+        setting(st.slider, 'Return on invested capital', 'w_roic', f"{ss['w_roic']}%", min_value=0, max_value=100, step=5)
+        setting(st.slider, 'Low leverage (net debt / EBITDA)', 'w_debt', f"{ss['w_debt']}%", min_value=0, max_value=100,
+                step=5, hint='Not scored in the base case; leverage is a gate (net debt / EBITDA of 3x or less).')
+        st.markdown('<p class="side-note">Percentile ranks within each industry. Weights are normalised to 100%.</p>',
+                    unsafe_allow_html=True)
 
-    st.markdown('<div class="side-label">Eligibility</div>', unsafe_allow_html=True)
-    st.radio('Measurement window', [3, 1], key='lookback', horizontal=True,
-             format_func=lambda v: '3-year average' if v == 3 else 'Latest year')
-    st.slider('Years of positive FCF required', 1, 3, key='fcf_years',
-              disabled=st.session_state['lookback'] == 1,
-              help='With a latest-year window, FCF must be positive in that year.')
-    st.checkbox('Deduct stock-based compensation from FCF', key='sbc')
-    st.checkbox('Exclude AI-exposed sectors (from June 2023)', key='ai',
-                help='IT services, staffing, advertising, consulting, publishing and education.')
+    def group(title, key, keys):
+        return st.expander(title, expanded=any(k in CHANGED for k in keys), key=key)
 
-    st.markdown('<div class="side-label">Portfolio construction</div>', unsafe_allow_html=True)
-    st.slider('Holdings', 20, 60, step=5, key='n_stocks')
-    st.slider('Maximum holdings per industry', 3, 20, key='max_ind')
-    st.caption(f"Industry cap: {st.session_state['max_ind'] / st.session_state['n_stocks']:.0%} of the portfolio "
-               f"at each rebalance.")
+    with group('Eligibility', 'grp_elig', ['lookback', 'fcf_years', 'sbc', 'ai']):
+        row('Measurement window', 'lookback')
+        st.segmented_control('Measurement window', [3, 1], key='lookback', required=True, label_visibility='collapsed',
+                             width='stretch',
+                             format_func=lambda v: '3-year average' if v == 3 else 'Latest year')
+        setting(st.slider, 'Years of positive FCF required', 'fcf_years', str(ss['fcf_years']),
+                hint='With a latest-year window, FCF must be positive in that year.',
+                min_value=1, max_value=3, disabled=ss['lookback'] == 1)
+        st.toggle('Deduct stock-based compensation from FCF', key='sbc')
+        st.toggle('Exclude AI-exposed sectors (from June 2023)', key='ai',
+                  help='IT services, staffing, advertising, consulting, publishing and education.')
 
-    st.markdown('<div class="side-label">Costs and currency</div>', unsafe_allow_html=True)
-    st.select_slider('Transaction cost (per side)', options=list(range(0, 105, 5)), key='cost_bp', format_func=pct)
-    st.select_slider('Management fee (p.a.)', options=list(range(0, 255, 5)), key='fee_bp', format_func=pct)
-    st.toggle('Hedge USD exposure to EUR', key='hedged')
+    with group('Portfolio construction', 'grp_port', ['n_stocks', 'max_ind']):
+        setting(st.slider, 'Holdings', 'n_stocks', str(ss['n_stocks']), min_value=20, max_value=60, step=5)
+        setting(st.slider, 'Maximum holdings per industry', 'max_ind', str(ss['max_ind']), min_value=3, max_value=20)
+        st.markdown(f"<p class='side-note'>Industry cap: {ss['max_ind'] / ss['n_stocks']:.0%} of the portfolio "
+                    f"at each rebalance.</p>", unsafe_allow_html=True)
+
+    with group('Costs and currency', 'grp_costs', ['cost_bp', 'fee_bp', 'hedged']):
+        setting(st.select_slider, 'Transaction cost (per side)', 'cost_bp', pct(ss['cost_bp']),
+                options=list(range(0, 105, 5)), format_func=pct)
+        setting(st.select_slider, 'Management fee (p.a.)', 'fee_bp', pct(ss['fee_bp']),
+                options=list(range(0, 255, 5)), format_func=pct)
+        st.toggle('Hedge USD exposure to EUR', key='hedged')
 
 controls = {k: st.session_state[k] for k in BASE}
 is_base = controls == BASE
