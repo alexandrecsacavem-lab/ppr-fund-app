@@ -26,7 +26,7 @@ def render(beats, years):
 <!doctype html><html><head>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  html, body {{ margin: 0; padding: 0; background: #2B2D31; overflow: hidden; height: 100%; }}
+  html, body {{ margin: 0; padding: 0; background: #000000; overflow: hidden; height: 100%; }}
   #stage {{ position: relative; width: 100%; height: 100%; }}
   canvas {{ position: absolute; top: 0; left: 0; width: 100%; }}
   #frame {{ position: absolute; top: 0; }}                  /* the area of the picture, for placing text */
@@ -101,7 +101,7 @@ function layout() {{
 function paint(force) {{
   const j = nearestReady(Math.round(cur)); if (j < 0 || (j === shown && !force)) return;
   const dpr = window.devicePixelRatio || 1;
-  ctx.fillStyle = '#2B2D31'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.drawImage(imgs[j], rect.x * dpr, 0, rect.w * dpr, rect.h * dpr); shown = j;
 }}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

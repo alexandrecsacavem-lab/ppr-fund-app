@@ -5,6 +5,7 @@ All calculations come from strategy.py, which copies the notebook's functions; t
 exported after a full run. Run locally with:  streamlit run app.py
 """
 import html
+import pathlib
 
 import altair as alt
 import numpy as np
@@ -28,57 +29,24 @@ st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', la
                    initial_sidebar_state='auto')
 
 # --- Look and feel ----------------------------------------------------------------------------------------
-# Palette: charcoal #2B2D31, silver #D9DADC, yellow #FFC93C
-INK, MUTED, RULE, PAPER = '#F2F2F3', '#9A9CA1', '#3E4147', '#2B2D31'
-YELLOW, SILVER, CHARCOAL = '#FFC93C', '#D9DADC', '#2B2D31'
-HEAD_FONT, BODY_FONT = 'Inter Tight', 'Inter'
-COLORS = {'Your version': YELLOW, 'Opportunity set': '#8B8E94', 'Market (IJH+IJR)': SILVER,
-          'Base case': '#C9A13A'}
+# Tokens: see DESIGN.md. Yellow is the fund and nothing else; green and red only mark better and worse.
+BG, S1, S2, S3 = '#000000', '#1C1C1E', '#2C2C2E', '#3A3A3C'
+T1, T2, T3, T4 = '#F5F5F7', '#D1D1D6', '#8E8E93', '#636366'
+ACCENT, POS, NEG = '#FFC93C', '#30D158', '#FF453A'
+HAIR = 'rgba(255,255,255,0.08)'
+BENCH1, BENCH2 = '#8E8E93', 'rgba(235,235,245,0.62)'
+INK, MUTED, RULE, PAPER = T1, T3, HAIR, BG                          # older names, still used by the charts
+YELLOW = ACCENT
+FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif'
+DISPLAY = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Tight", "Inter", system-ui, sans-serif'
+COLORS = {'Your version': ACCENT, 'Opportunity set': BENCH1, 'Market (IJH+IJR)': BENCH2, 'Base case': ACCENT}
 INDUSTRY = {'BusEq': 'Business equipment & software', 'Chems': 'Chemicals', 'Durbl': 'Consumer durables',
             'Enrgy': 'Energy', 'Hlth': 'Healthcare', 'Manuf': 'Manufacturing', 'NoDur': 'Consumer staples',
             'Other': 'Other', 'Shops': 'Retail & wholesale', 'Telcm': 'Telecoms', 'Utils': 'Utilities'}
 
-st.markdown(f"""
-<style>
-  .block-container {{ padding-top: 4.5rem; max-width: 1180px; }}
-  h1.headline {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: clamp(2.2rem, 4.2vw, 3.6rem);
-                 line-height: 1.05; letter-spacing: -0.03em; color: #FFFFFF; max-width: 52rem; margin: 0.4rem 0 1rem 0; }}
-  h1.headline mark {{ background: {YELLOW}; color: {CHARCOAL}; padding: 0 0.12em; border-radius: 0.18em; }}
-  h1, h2, h3, h4 {{ font-family: '{HEAD_FONT}', sans-serif !important; letter-spacing: -0.01em; }}
-  .chip {{ display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; color: {CHARCOAL};
-           background: {SILVER}; border-radius: 99px; padding: 0.1rem 0.55rem; margin-right: 0.6rem; }}
-  .side-title {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: 1.15rem; color: #FFFFFF;
-                 letter-spacing: -0.01em; }}
-  .side-sub {{ font-size: 0.8rem; color: {MUTED}; margin: 0.15rem 0 0.4rem 0; }}
-  .side-label {{ font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: {MUTED};
-                 border-top: 1px solid {RULE}; padding-top: 1rem; margin-top: 0.6rem; }}
-  /* cards: each section sits on a slightly lighter panel */
-  [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sec-title) {{
-      background: #313338; border: 1px solid #3E4147 !important; border-radius: 14px; padding: 1.5rem 1.7rem 1.3rem 1.7rem;
-      margin-bottom: 1.1rem; box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.18); }}
-  [data-testid="stTabs"] [role="tabpanel"] {{ padding-top: 1.1rem; }}
-  .eyebrow {{ font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: {YELLOW}; }}
-  .sec-title {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; font-size: 1.45rem; color: #FFFFFF;
-                letter-spacing: -0.015em; margin: 0.15rem 0 0.6rem 0; }}
-  .kicker {{ font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: {MUTED}; margin-bottom: 0.2rem; }}
-  .dek {{ font-size: 1.08rem; color: {SILVER}; max-width: 46rem; line-height: 1.55; }}
-  .note {{ color: {MUTED}; font-size: 0.92rem; max-width: 46rem; }}
-  .state {{ border-left: 3px solid {COLORS['Your version']}; padding: 0.35rem 0 0.35rem 0.8rem; margin: 0.8rem 0 1.2rem 0; max-width: 46rem; }}
-  .ledger-fig {{ border-top: 1px solid {INK}; padding-top: 0.5rem; }}
-  .ledger-fig .who {{ font-size: 0.85rem; color: {MUTED}; }}
-  .ledger-fig .big {{ font-family: '{HEAD_FONT}', sans-serif; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; font-size: 2.3rem; line-height: 1.15; font-variant-numeric: tabular-nums; }}
-  .ledger-fig {{ margin-bottom: 1.4rem; }}
-  .ledger-fig .small {{ font-size: 0.9rem; color: {MUTED}; font-variant-numeric: tabular-nums; }}
-  .swatch {{ display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }}
-  table.ledger, table.ledger tr, table.ledger th, table.ledger td {{ border-left: none !important; border-right: none !important; border-top: none; background: transparent !important; }}
-  table.ledger {{ border: none !important; border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.95rem; }}
-  table.ledger th {{ text-align: right; font-weight: 600; border-bottom: 1px solid {INK}; padding: 6px 10px; }}
-  table.ledger th:first-child, table.ledger td:first-child {{ text-align: left; }}
-  table.ledger td {{ text-align: right; border-bottom: 1px solid {RULE}; padding: 6px 10px; }}
-  table.ledger tr.sub td {{ color: {MUTED}; }}
-  .prose p {{ max-width: 46rem; line-height: 1.6; }}
-</style>
-""", unsafe_allow_html=True)
+HERE = pathlib.Path(__file__).parent
+CSS = (HERE / 'style.css').read_text().replace('/*FONT*/', FONT).replace('/*DISPLAY*/', DISPLAY)
+st.markdown(f'<style>{CSS}</style>', unsafe_allow_html=True)
 
 
 # --- Data and cached runs ---------------------------------------------------------------------------------
@@ -218,39 +186,40 @@ _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
 
 
 # --- Masthead ---------------------------------------------------------------------------------------------
-st.markdown('<div class="kicker"><span class="chip">PPR</span>Group AC · 2270 Financial Modeling · Nova SBE</div>', unsafe_allow_html=True)
-st.markdown('<h1 class="headline">A <mark>quality</mark> small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
+st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
+st.markdown('<h1 class="headline">A quality small &amp; mid-cap fund for Portuguese retirement savers.</h1>',
             unsafe_allow_html=True)
 st.markdown(
-    '<p class="dek">Every June the fund ranks US companies worth $0.5–10bn against their industry peers on '
-    'free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality gates, '
-    'and buys the best 40 at equal weights. It is held through a PPR, so savers get the tax deduction on the way '
-    'in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the rule '
-    'on the left and see what would have happened.</p>', unsafe_allow_html=True)
+    '<p class="lead"><span class="first">Every June the fund ranks US companies worth $0.5–10bn against their industry '
+    'peers on free-cash-flow yield, organic growth and return on capital, keeps only those that pass its quality '
+    'gates, and buys the best 40 at equal weights.</span> It is held through a PPR, so savers get the tax deduction on '
+    'the way in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the '
+    'rule on the left and see what would have happened.</p>', unsafe_allow_html=True)
 
 # --- Opening animation, right after the introduction -------------------------------------------------
 _last_beat = (f'€1 <em>→</em> €{_g.iloc[-1]:.2f}', f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.')
 _picked = (f'40 companies worth $0.5–10bn, chosen from {_sizes.min():,}–{_sizes.max():,} each year.')
-if HERO == 'code':
-    hero_code.render(
-        beats=[
-            (-1.0, 1.15, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
-            (1.25, 2.4, 'US <em>small and mid</em> caps.', _picked),
-            (2.5, 3.6, 'Chosen on quality, <em>every June</em>.',
-             'Ranked on free cash flow, organic growth and return on capital.'),
-            (3.7, 99, *_last_beat),
-        ],
-        growth=_g)
-elif HERO == 'video':
-    hero.render(
-        beats=[
-            (-1.0, 1.2, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
-            (1.3, 2.5, 'US <em>small and mid</em> caps.', _picked),
-            (2.6, 3.9, 'Chosen on quality, <em>every June</em>.',
-             'Ranked on free cash flow, organic growth and return on capital.'),
-            (4.0, 99, *_last_beat),
-        ],
-        years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
+with st.container(key='sec_hero'):
+    if HERO == 'code':
+        hero_code.render(
+            beats=[
+                (-1.0, 1.15, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
+                (1.25, 2.4, 'US <em>small and mid</em> caps.', _picked),
+                (2.5, 3.6, 'Chosen on quality, <em>every June</em>.',
+                 'Ranked on free cash flow, organic growth and return on capital.'),
+                (3.7, 99, *_last_beat),
+            ],
+            growth=_g)
+    elif HERO == 'video':
+        hero.render(
+            beats=[
+                (-1.0, 1.2, 'Built for <em>the long run</em>.', 'A PPR fund for Portuguese retirement savers.'),
+                (1.3, 2.5, 'US <em>small and mid</em> caps.', _picked),
+                (2.6, 3.9, 'Chosen on quality, <em>every June</em>.',
+                 'Ranked on free cash flow, organic growth and return on capital.'),
+                (4.0, 99, *_last_beat),
+            ],
+            years=[(0.3, '2014'), (0.7, '2018'), (1.1, '2022'), (1.5, f'{_g.index[-1]:%Y}')])
 
 
 if is_base:

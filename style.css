@@ -1,0 +1,56 @@
+/* PPR Quality Fund: the app's styles. Tokens and rules are described in DESIGN.md.
+   Elements are targeted by data-testid, by keyed containers (.st-key-*) and by our own classes, never by
+   Streamlit's generated class names. */
+
+:root {
+  --bg: #000000; --side: #0F0F11; --s1: #1C1C1E; --s2: #2C2C2E; --s3: #3A3A3C;
+  --hair: rgba(255,255,255,0.08);
+  --t1: #F5F5F7; --t2: #D1D1D6; --t3: #8E8E93; --t4: #636366;
+  --acc: #FFC93C; --acc-soft: rgba(255,201,60,0.14);
+  --pos: #30D158; --pos-soft: rgba(48,209,88,0.14); --neg: #FF453A; --neg-soft: rgba(255,69,58,0.14);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font: /*FONT*/; --display: /*DISPLAY*/;
+  --pad: 28px; --section: 96px;
+}
+@media (max-width: 640px) { :root { --pad: 20px; --section: 64px; } }
+
+/* ---------- 1. Base ---------- */
+[data-testid="stApp"] { background: var(--bg); }
+[data-testid="stApp"] :is(p, li, label, input, button, th, td, summary, h1, h2, h3, h4, div, span):not([data-testid="stIconMaterial"]) {
+  font-family: var(--font);
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { max-width: 1128px; padding: 72px 24px 96px 24px; }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { color: var(--t2); font-size: 16px; line-height: 1.55; }
+[data-testid="stMarkdownContainer"] strong, [data-testid="stMarkdownContainer"] b { color: var(--t1); font-weight: 600; }
+a { color: var(--t2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.num, td, th { font-feature-settings: "tnum" 1, "cv11" 1; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--acc) !important; outline-offset: 2px; }
+::selection { background: var(--acc-soft); }
+
+/* ---------- 2. Type ---------- */
+.kicker { font-size: 13px; font-weight: 500; color: var(--t3); margin: 0 0 16px 0; }
+h1.headline { font-family: var(--display) !important; font-weight: 700; font-size: 56px; line-height: 1.02;
+              letter-spacing: -0.035em; color: var(--t1); max-width: 880px; margin: 0 0 24px 0; padding: 0; }
+.lead { font-size: 19px !important; line-height: 1.5 !important; letter-spacing: -0.005em; color: var(--t2) !important;
+        max-width: 640px; margin: 0; }
+.lead .first { color: var(--t1); }
+.prose { max-width: 640px; }
+.prose p { font-size: 19px !important; line-height: 1.5 !important; letter-spacing: -0.005em; }
+.prose .verdict { color: var(--t1); font-weight: 500; }
+.note, .note p { color: var(--t3) !important; font-size: 14px !important; line-height: 1.5 !important; max-width: 640px; margin: 0; }
+.card-title { font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--t1); }
+.card-sub { font-size: 14px; font-weight: 500; color: var(--t3); margin-top: 4px; }
+@media (max-width: 640px) {
+  h1.headline { font-size: 36px; }
+  .lead, .prose p { font-size: 17px !important; }
+  .card-title { font-size: 18px; }
+}
+
+/* ---------- 2b. Sections and cards ---------- */
+[class*="st-key-sec_"] { margin-top: var(--section); }
+.st-key-sec_hero { margin-top: 48px; }
+[class*="st-key-card_"] { background: var(--s1); border: 1px solid var(--hair); border-radius: 20px; padding: var(--pad);
+                          box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); gap: 16px; }
+.st-key-sec_tabs [class*="st-key-card_"] + [class*="st-key-card_"] { margin-top: 0; }
