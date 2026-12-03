@@ -30,7 +30,8 @@ def render(beats, final_caption, growth, market, theme=None):
     years = [(i, f'{d:%Y}') for i, d in enumerate(g.index) if d.month == 1 and d.year % 2 == 0]   # at each January
     payload = json.dumps({'beats': beats, 'final': final_caption, 'g': [round(float(v), 4) for v in g],
                           'm': [round(float(v), 4) for v in m], 'years': years, 'track': TRACK,
-                          'first': f'{g.index[0]:%Y}'})
+                          'first': f'{g.index[0]:%Y}',
+                          'label': f'€1 invested in {g.index[0]:%B %Y} is now worth'})
     html = """
 <!doctype html><html><head>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -39,13 +40,16 @@ def render(beats, final_caption, growth, market, theme=None):
           --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
   html, body { margin: 0; padding: 0; background: __BG__; overflow: hidden; }
   #stage { position: relative; width: 100%; }
-  #text { position: absolute; left: 0; top: 0; width: 40%; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 8px; box-sizing: border-box; }
-  #count { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 7.4vw, 88px); line-height: 1; letter-spacing: -0.045em;
+  #text { position: absolute; left: 0; top: 0; width: 40%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0 2px 0; box-sizing: border-box; }
+  #lbl { display: flex; align-items: center; gap: 8px; font-family: var(--font); font-size: 15px; font-weight: 500; color: __T3__; margin-bottom: 10px; }
+  #lbl::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: __ACC__; box-shadow: 0 0 0 4px rgba(__ACCRGB__,0.18); }
+  #count { display: flex; align-items: center; gap: 16px; font-family: var(--display); font-weight: 700; font-size: clamp(56px, 7.4vw, 88px); line-height: 1; letter-spacing: -0.045em;
            color: __T1__; font-feature-settings: "tnum" 1, "cv11" 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #count .arrow { color: __ACC__; font-weight: 600; margin: 0 0.06em; }
+  #count .mult { font-family: var(--font); font-size: 17px; font-weight: 650; letter-spacing: 0; line-height: 1; color: __ACC__;
+                 background: rgba(__ACCRGB__,0.14); padding: 7px 11px; border-radius: 999px; }
   #final { margin: 12px 0 0 0; font-family: var(--font); font-size: 17px; line-height: 1.4; color: __T3__;
             min-height: 1.4em; opacity: 0; transition: opacity 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-  #beats { list-style: none; margin: 36px 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+  #beats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
   .beat { position: relative; padding-left: 20px; }
   .beat::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 1px;
                   background: __HAIR__; transition: background 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -61,13 +65,13 @@ def render(beats, final_caption, growth, market, theme=None):
   .done #final { opacity: 1; }
   canvas { position: absolute; top: 0; display: block; }
   .narrow #text { position: static; width: 100%; height: auto; display: block; }
-  .narrow #beats { margin-top: 24px; gap: 16px; }
+  .narrow #beats { margin-top: 28px; gap: 16px; }
   .narrow .beat h2 { font-size: 22px; }
   .narrow .beat p { font-size: 15px; }
   .narrow canvas { position: static; margin-top: 24px; }
   @media (prefers-reduced-motion: reduce) { .beat, .beat *, .beat::before, #final { transition: none !important; } }
 </style></head><body>
-<div id="stage"><div id="text"><div id="count"></div><p id="final"></p><ol id="beats"></ol></div><canvas id="cv"></canvas></div>
+<div id="stage"><div id="text"><div id="head"><div id="lbl"></div><div id="count"></div><p id="final"></p></div><ol id="beats"></ol></div><canvas id="cv"></canvas></div>
 <script>
 const P = __PAYLOAD__;
 const ACC = '__ACC__', MKT = '__MKT__', SEC = '__T3__', BG = '__BG__';
@@ -75,6 +79,7 @@ const stage = document.getElementById('stage'), cv = document.getElementById('cv
 const countEl = document.getElementById('count'), beatsEl = document.getElementById('beats');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 document.getElementById('final').innerHTML = P.final;
+document.getElementById('lbl').textContent = P.label;
 const beats = P.beats.map(([h, c]) => {
   const d = document.createElement('li'); d.className = 'beat';
   d.innerHTML = '<h2>' + h + '</h2><p>' + c + '</p>'; beatsEl.appendChild(d); return d;
@@ -82,7 +87,7 @@ const beats = P.beats.map(([h, c]) => {
 const N = P.g.length, lo = Math.min(...P.g, ...P.m), hi = Math.max(...P.g, ...P.m);
 const fmt = v => '€' + v.toFixed(2);
 function setCount(v, done) {
-  countEl.innerHTML = '€1 <span class="arrow">→</span> ' + fmt(v);
+  countEl.innerHTML = '<span>' + fmt(v) + '</span><span class="mult">' + v.toFixed(1) + '×</span>';
 }
 
 let host = null;
@@ -98,7 +103,7 @@ function layout() {
   narrow = W < 640; document.body.classList.toggle('narrow', narrow);
   let cw, cx;
   if (narrow) { cw = W; cx = 0; H = 240; }
-  else { cw = Math.round(W * 0.56); cx = W - cw; H = Math.round(clamp(vh - header - 64, 380, 540)); }
+  else { cw = Math.round(W * 0.56); cx = W - cw; H = Math.round(clamp(vh - header - 64, 460, 560)); }
   cv.style.left = narrow ? '0px' : cx + 'px'; cv.style.width = cw + 'px'; cv.style.height = H + 'px';
   cv.width = Math.round(cw * dpr); cv.height = Math.round(H * dpr);
   G = {w: cw, h: H, l: 0, r: cw - 100, t: 16, b: H - 32};

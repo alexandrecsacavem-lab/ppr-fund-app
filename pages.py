@@ -329,7 +329,65 @@ def suitability(g):
 
 
 # =====================================================================================================================
-# Compare: Portugal's PPRs, risk class and alpha
+# Fund at a glance (fund dashboard): what a fund factsheet shows
+# =====================================================================================================================
+def glance(g):
+    r, mkt = g['returns']['Base case'], g['returns']['Market (IJH+IJR)']
+    ours, data = g['ours'], g['data']
+    end = r.index[-1]
+    def period(months=None, ytd=False):
+        rr, mm = (r.loc[f'{end.year}'], mkt.loc[f'{end.year}']) if ytd else (r.iloc[-months:], mkt.iloc[-months:]) if months else (r, mkt)
+        n = len(rr)
+        f, m = (1 + rr).prod(), (1 + mm).prod()
+        if n > 12:
+            return f ** (12 / n) - 1, m ** (12 / n) - 1, True
+        return f - 1, m - 1, False
+    rows = [('This year', period(ytd=True)), ('1 year', period(12)), ('3 years', period(36)), ('5 years', period(60)),
+            ('10 years', period(120)), (f'Since {r.index[0]:%b %Y}', period())]
+    perf = ''.join(
+        f'<tr><td class="l">{n}{"<em> a year</em>" if a else ""}</td><td class="fund">{f:+.1%}</td><td>{m:+.1%}</td>'
+        f'<td><span class="gap {"up" if f >= m else "down"}">{(f - m) * 100:+.1f}</span></td></tr>' for n, (f, m, a) in rows)
+
+    picks = ours['picks']
+    june = picks['formation'].max()
+    held = picks[picks['formation'] == june]
+    sr = data['stock_returns']
+    since = sr.loc[sr.index > june, held['ticker']].fillna(0)
+    w = (1 + since).prod()
+    w = w / w.sum()
+    names = held.set_index('ticker')['name'].str.replace(r'\s*/[A-Za-z]{2,3}/?\s*$', '', regex=True).str.title()
+    top = w.sort_values(ascending=False).head(8)
+    ind = w.groupby(held.set_index('ticker')['industry'].map(g['INDUSTRY'])).sum().sort_values(ascending=False)
+    top_html = ''.join(f'<div class="hold"><span class="chip">{t}</span><span class="hn">{names[t]}</span>'
+                       f'<span class="hw num">{v:.1%}</span></div>' for t, v in top.items())
+    mx = ind.max()
+    ind_html = ''.join(f'<div class="ib"><div class="ib-t"><span>{k}</span><b class="num">{v:.0%}</b></div>'
+                       f'<div class="ib-bar"><i style="width:{v / mx * 100:.1f}%"></i></div></div>' for k, v in ind.items())
+    facts = [('Fund type', 'PPR in UCITS form, Portuguese law'), ('Invests in', '40 US small and mid-cap companies'),
+             ('Benchmark', '50% S&P MidCap 400 + 50% S&P SmallCap 600, in euros'), ('Risk class', '5 of 7'),
+             ('Recommended horizon', '10 years or more'), ('Rebalancing', 'Every June, equal weights'),
+             ('Management fee', '1.25% a year'), ('Trading costs', '0.20% of each euro traded'),
+             ('Currency', 'Euro; dollar exposure not hedged'), ('Dealing', 'Daily, at net asset value'),
+             ('Track record', f'Backtest from {r.index[0]:%B %Y}'), ('Tax wrapper', '20% IRS deduction; 8% tax on gains')]
+    facts_html = ''.join(f'<div class="fact"><span>{a}</span><b>{b}</b></div>' for a, b in facts)
+    with st.container(key='sec_glance'):
+        st.markdown('<h2 class="sec-title">The fund at a glance</h2>'
+                    f'<p class="note sec-lead">What a factsheet would show, from the base case. Returns to {end:%d %B %Y}, '
+                    'after all costs and fees.</p>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="glance">'
+            f'<div class="gl"><div class="gl-t">Key facts</div><div class="facts">{facts_html}</div></div>'
+            f'<div class="gl"><div class="gl-t">Returns over time</div><table class="perf"><thead><tr><th></th>'
+            f'<th class="fund">Our fund</th><th>Market</th><th>Gap (pts)</th></tr></thead><tbody>{perf}</tbody></table>'
+            f'<p class="gl-n">Periods over a year are annualised. Market: the S&P 400 and 600 ETFs in euros.</p></div>'
+            f'<div class="gl"><div class="gl-t">Largest holdings today</div><div class="holds">{top_html}</div>'
+            f'<p class="gl-n">Bought at 2.5% each on {pd.Timestamp(june):%d %B %Y}; weights have drifted with prices since.</p></div>'
+            f'<div class="gl"><div class="gl-t">Industry mix today</div><div class="ibs">{ind_html}</div></div>'
+            '</div>', unsafe_allow_html=True)
+
+
+# =====================================================================================================================
+# Compare: where the fund sits among Portugal's PPRs, the long run, and alpha
 # =====================================================================================================================
 def compare(g):
     base, mkt = g['ours']['fund_eur'], g['ours']['market_eur']
@@ -339,68 +397,50 @@ def compare(g):
     vol = base.std() * np.sqrt(12)
     sri = S.risk_class(vol)
     header('How we compare.',
-           '<span class="first">Portugal sells about sixty PPRs. Here is where our fund sits on return, on risk and on '
-           'what its stock picking adds.</span> We show the parts that flatter us and the parts that do not.',
-           kicker='Compare')
+           '<span class="first">Ahead of the typical Portuguese PPR, with an edge built for the long run.</span> '
+           'Here is the evidence, including the parts that do not flatter us.', kicker='Compare')
 
-    rows = [dict(name=n, house=h, ann=a, cum=c, sri=s, ours=False) for n, h, a, c, s in PEERS]
-    rows.append(dict(name='PPR Quality', house='Our fund (backtest)', ann=round(ann, 1), cum=round(cum), sri=sri, ours=True))
-    rows.sort(key=lambda r: -r['ann'])
-    top = max(r['ann'] for r in rows)
-    with st.container(key='sec_league'):
-        with g['card']('league', 'Portugal’s top 10 PPRs, and us',
-                       'Annualised return, March 2023 – October 2026'):
-            bars = ''
-            for i, r in enumerate(rows):
-                h = max(r['ann'], 0) / top * 100
-                bars += (f'<div class="lt-col{" ours" if r["ours"] else ""}" style="--h:{h:.1f}%;--d:{i * 60}ms">'
-                         f'<div class="lt-v num">{r["ann"]:.{1 if r["ours"] else 0}f}%</div><div class="lt-track"><div class="lt-bar"></div></div>'
-                         f'<div class="lt-n">{html.escape(r["name"])}</div><div class="lt-h">{html.escape(r["house"])}</div>'
-                         f'<div class="lt-c num">{r["cum"]:.0f}%</div>'
-                         f'<div class="lt-s"><span class="sri s{r["sri"]}">{r["sri"]}</span></div></div>')
-            lines = ''.join(f'<div class="lt-line" style="bottom:calc(var(--track) * {v / top:.4f})">'
-                            f'<span class="{pos}">{lbl} {v:.1f}%</span></div>' for v, lbl, pos in [(PPR_MEAN, 'Average PPR', 'up'), (PPR_MEDIAN, 'Median PPR', 'down')])
-            st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
-                        f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
-                        f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="prose"><p><span class="verdict">Over this window our backtest earned {ann:.1f}% a year, '
-                        f'above the median PPR ({PPR_MEDIAN}%) and the average ({PPR_MEAN}%), but behind the ten leaders.</span> '
-                        f'It is a short and unusual window for small caps: the US small and mid-cap ETFs themselves earned '
-                        f'{((1 + mkt.loc["2023-03-31":]).prod() ** (12 / len(win)) - 1):.1%} a year. Over the whole backtest, '
-                        f'2014–2026, the fund earned {g["cagr_of"]("Base case"):.1%} a year.</p></div>', unsafe_allow_html=True)
-            st.markdown(f'<p class="note">{PEER_SOURCE}</p>', unsafe_allow_html=True)
+    lo_, hi_ = 0, 18
+    pos = lambda v: (v - lo_) / (hi_ - lo_) * 100
+    marks = [(PPR_MEDIAN, 'Median PPR', 'm below'), (PPR_MEAN, 'Average PPR', 'm above'),
+             (PEERS[-1][2], 'Top-10 entry', 'm below'), (PEERS[0][2], 'Best PPR', 'm above')]
+    same5 = sum(1 for p in PEERS if p[4] == sri)
+    with st.container(key='sec_strip'):
+        with g['card']('strip', 'Where we would sit among Portugal’s PPRs',
+                       'Annualised return, March 2023 – October 2026, 60 PPRs sold in Portugal'):
+            ticks = ''.join(f'<span class="tk" style="left:{pos(v):.2f}%">{v}%</span>' for v in range(0, 19, 3))
+            mk = ''.join(f'<div class="{c}" style="left:{pos(v):.2f}%"><i></i><span>{n}<b class="num">{v:.1f}%</b></span></div>'
+                         for v, n, c in marks)
+            st.markdown(
+                f'<div class="strip"><div class="st-track"><div class="st-fill" style="width:{pos(ann):.2f}%"></div></div>'
+                f'{mk}<div class="m ours" style="left:{pos(ann):.2f}%"><i></i><span>PPR Quality<b class="num">{ann:.1f}%</b></span></div>'
+                f'<div class="st-ticks">{ticks}</div></div>', unsafe_allow_html=True)
+            tiles = [(f'+{ann - PPR_MEDIAN:.1f} pts', 'a year above the median PPR'),
+                     (f'+{ann - PPR_MEAN:.1f} pts', 'a year above the average PPR'),
+                     (f'{sri} of 7', f'risk class, the same as {same5} of the 10 best PPRs')]
+            st.markdown('<div class="tiles t3">' + ''.join(f'<div class="tile"><b class="num">{a}</b><span>{b}</span></div>'
+                                                         for a, b in tiles) + '</div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="note">This window starts in March 2023 and is under four years long, too short to judge '
+                        f'a fund built for ten. Our fund is a backtest; the other PPRs are real funds. '
+                        f'{PEER_SOURCE.split(";")[0]}.</p>', unsafe_allow_html=True)
 
-    with st.container(key='sec_map'):
-        with g['card']('map', 'Return against risk', 'Annualised return, March 2023 – October 2026, by risk class (SRI)'):
-            df = pd.DataFrame(rows)
-            df['who'] = np.where(df['ours'], 'Our fund (backtest)', 'Top 10 PPRs')
-            df['label'] = df['name']
-            peers = ~df['ours']
-            jitter = df[peers].groupby('sri').cumcount()
-            df['x'] = df['sri'].astype(float)
-            df.loc[peers, 'x'] = df.loc[peers, 'sri'] + (jitter - df[peers].groupby('sri')['sri'].transform('count').sub(1) / 2) * 0.12
-            df.loc[peers & (df['sri'] == sri), 'x'] += 0.35
-            x = alt.X('x:Q', scale=alt.Scale(domain=[0.5, 7.5]), axis=alt.Axis(values=list(range(1, 8)), labelExpr="'Class ' + datum.value"))
-            y = alt.Y('ann:Q', scale=alt.Scale(domain=[0, 20]), axis=alt.Axis(labelExpr="datum.value + '%'"))
-            band = alt.Chart(pd.DataFrame({'y': [PPR_MEDIAN], 't': [f'Median PPR {PPR_MEDIAN}%']}))
-            med = band.mark_rule(color=g['T3'], strokeDash=[4, 4]).encode(y='y:Q')
-            medt = band.mark_text(align='left', dx=4, dy=-8, color=g['T3'], fontSize=12).encode(y='y:Q', x=alt.value(0), text='t:N')
-            pts = alt.Chart(df).mark_circle(opacity=1, stroke=g['BG'], strokeWidth=2).encode(
-                x=x, y=y, size=alt.condition('datum.ours', alt.value(260), alt.value(110)),
-                color=alt.Color('who:N', scale=alt.Scale(domain=['Our fund (backtest)', 'Top 10 PPRs'],
-                                                         range=[g['ACCENT'], g['BENCH1']]), legend=None),
-                tooltip=[alt.Tooltip('name:N', title='Fund'), alt.Tooltip('house:N', title='Manager'),
-                         alt.Tooltip('ann:Q', title='A year (%)'), alt.Tooltip('sri:Q', title='Risk class')])
-            lab = alt.Chart(df[df['ours']]).mark_text(align='left', dx=14, fontSize=13, fontWeight=600, color=g['ACCENT']).encode(
-                x=x, y=y, text=alt.value('PPR Quality (backtest)'))
-            g['legend_items']([('Our fund (backtest)', g['ACCENT'], False), ('Top 10 PPRs', g['BENCH1'], False)])
-            st.altair_chart(g['style'](med + medt + pts + lab, height=320), width='stretch', theme=None)
-            st.markdown(f'<p class="note">Class {sri} means a volatility of 20–30% a year; ours was {vol:.1%} over 2014–2026. '
-                        f'Several leaders reach similar returns at class 4. Our case rests on the long run and on the '
-                        f'tax wrapper, not on this window.</p>', unsafe_allow_html=True)
+    with st.container(key='sec_long'):
+        r = g['returns']
+        cols = [('PPR Quality (backtest)', 'Base case', g['ACCENT']), ('Every eligible stock, equal weights', 'Opportunity set', g['BENCH1']),
+                ('US small and mid-cap ETFs', 'Market (IJH+IJR)', g['BENCH2'])]
+        vals = [(n, 10000 * (1 + r[c]).prod(), g['cagr_of'](c), col) for n, c, col in cols]
+        top = max(v for _, v, _, _ in vals)
+        with g['card']('long', 'The long run, where the rule shows its edge',
+                       f'€10,000 invested in June 2014, value in October 2026, after all costs'):
+            st.markdown('<div class="vs long">' + ''.join(
+                f'<div class="vs-row"><span>{html.escape(n)}</span><b class="num">€{v:,.0f}<em>{c:.1%} a year</em></b></div>'
+                f'<div class="vs-bar"><i style="width:{v / top * 100:.1f}%;background:{col}"></i></div>'
+                for n, v, c, col in vals) + '</div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="note">Twelve years cover a full cycle: the 2020 crash, the 2022 rate shock and the 2025 '
+                        f'fall. Over that span the rule beat both the market and the universe it picks from.</p>',
+                        unsafe_allow_html=True)
 
     with st.container(key='sec_alpha'):
-        r = g['returns']
         vs_mkt = S.performance(r['Base case'], r['Market (IJH+IJR)'], g['rf_eur'])
         vs_opp = S.performance(r['Base case'], r['Opportunity set'], g['rf_eur'])
         with g['card']('alpha', 'What our stock picking adds', 'Alpha: yearly return left after the market’s own move, 2014–2026'):
@@ -415,6 +455,29 @@ def compare(g):
                         'to prove it is skill rather than luck</span> (a t-statistic below 2). That is why we do not sell '
                         'you a number. We sell a process: a written rule, applied the same way every June, inside a tax '
                         'wrapper that pays you to stay invested.</p></div>', unsafe_allow_html=True)
+
+    rows = [dict(name=n, house=h, ann=a, cum=c, sri=s, ours=False) for n, h, a, c, s in PEERS]
+    rows.append(dict(name='PPR Quality', house='Our fund (backtest)', ann=round(ann, 1), cum=round(cum), sri=sri, ours=True))
+    rows.sort(key=lambda r: -r['ann'])
+    top = max(r['ann'] for r in rows)
+    with st.container(key='sec_full'):
+        with st.expander('See the ten best PPRs over the same window', key='full_table'):
+            bars = ''
+            for i, r_ in enumerate(rows):
+                h = max(r_['ann'], 0) / top * 100
+                bars += (f'<div class="lt-col{" ours" if r_["ours"] else ""}" style="--h:{h:.1f}%;--d:{i * 60}ms">'
+                         f'<div class="lt-v num">{r_["ann"]:.{1 if r_["ours"] else 0}f}%</div><div class="lt-track"><div class="lt-bar"></div></div>'
+                         f'<div class="lt-n">{html.escape(r_["name"])}</div><div class="lt-h">{html.escape(r_["house"])}</div>'
+                         f'<div class="lt-c num">{r_["cum"]:.0f}%</div>'
+                         f'<div class="lt-s"><span class="sri s{r_["sri"]}">{r_["sri"]}</span></div></div>')
+            lines = ''.join(f'<div class="lt-line" style="bottom:calc(var(--track) * {v / top:.4f})">'
+                            f'<span class="{p}">{lbl} {v:.1f}%</span></div>' for v, lbl, p in [(PPR_MEAN, 'Average PPR', 'up'), (PPR_MEDIAN, 'Median PPR', 'down')])
+            st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
+                        f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
+                        f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="note">The leaders earned more over these 44 months, several of them at risk class 4. '
+                        f'{PEER_SOURCE}</p>',
+                        unsafe_allow_html=True)
 
 
 # =====================================================================================================================
@@ -506,37 +569,167 @@ def _articles(g):
                    'These are the only costs in our numbers. A live fund would list every charge in its key '
                    'information document (KID) before you invest.']),
     ]
-    return [out[0], out[2], out[3], out[4], out[5], out[6], out[1]]
+    return [out[0], out[2], out[3], out[4], out[6], out[1]]       # six letters, newest first
+
+
+def _svg_bg(i):
+    # The intro's palette, with the blobs moved a little for each letter so every cover looks its own.
+    spots = [((18, 22), (88, 82), (80, 12)), ((85, 20), (12, 85), (60, 90)), ((50, 10), (90, 70), (8, 60)),
+             ((10, 80), (85, 18), (55, 55)), ((70, 85), (15, 15), (95, 45)), ((30, 50), (95, 90), (75, 5))][i % 6]
+    (bx, by), (ox, oy), (px, py) = spots
+    return (f'<defs><radialGradient id="b{i}" cx="{bx}%" cy="{by}%" r="65%"><stop offset="0" stop-color="#BFE0FF"/>'
+            f'<stop offset="1" stop-color="#BFE0FF" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="o{i}" cx="{ox}%" cy="{oy}%" r="60%"><stop offset="0" stop-color="#FF8A3D"/>'
+            f'<stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="p{i}" cx="{px}%" cy="{py}%" r="45%"><stop offset="0" stop-color="#FFD9B8"/>'
+            f'<stop offset="1" stop-color="#FFD9B8" stop-opacity="0"/></radialGradient></defs>'
+            f'<rect width="640" height="400" fill="#F7FAFF"/><rect width="640" height="400" fill="url(#b{i})"/>'
+            f'<rect width="640" height="400" fill="url(#o{i})"/><rect width="640" height="400" fill="url(#p{i})"/>')
+
+
+def cover(a, i):
+    kind, d = a['cover']
+    NAVY, ORANGE, FONT = '#0B1F3A', '#FF6B1A', "Inter Tight, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+    big = lambda t, sub: (f'<text x="40" y="96" font-family="{FONT}" font-weight="800" font-size="68" letter-spacing="-3" fill="{NAVY}">{t}</text>'
+                          f'<text x="42" y="128" font-family="{FONT}" font-weight="600" font-size="18" fill="{NAVY}" fill-opacity="0.65">{sub}</text>')
+    g = ''
+    if kind == 'month':
+        vals, labels = d
+        mx = max(abs(v) for v in vals)
+        w = 520 / len(vals)
+        for j, v in enumerate(vals):
+            h = abs(v) / mx * 150
+            x = 60 + j * w + w * 0.18
+            y = 310 - h if v >= 0 else 310
+            col = ORANGE if j == len(vals) - 1 else NAVY
+            op = 1 if v >= 0 else 0.35
+            g += f'<rect x="{x:.1f}" y="{y:.1f}" width="{w * 0.64:.1f}" height="{max(h, 2):.1f}" rx="6" fill="{col}" fill-opacity="{op}"/>'
+        g += f'<line x1="56" x2="584" y1="310" y2="310" stroke="{NAVY}" stroke-opacity="0.25" stroke-width="2"/>'
+        g += big(f'+{vals[-1]:.1%}'.replace('%', '<tspan font-size="40">%</tspan>'), labels)
+    elif kind == 'fall':
+        vals, label = d
+        n = len(vals)
+        pts = [(60 + 520 * j / (n - 1), 170 + (-v) / 0.36 * 170) for j, v in enumerate(vals)]
+        line = ' '.join(f'{x:.1f},{y:.1f}' for x, y in pts)
+        g += f'<polygon points="60,170 {line} 580,170" fill="{ORANGE}" fill-opacity="0.28"/>'
+        g += f'<polyline points="{line}" fill="none" stroke="{NAVY}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>'
+        k = min(range(n), key=lambda j: vals[j])
+        g += f'<circle cx="{pts[k][0]:.1f}" cy="{pts[k][1]:.1f}" r="9" fill="{ORANGE}" stroke="#fff" stroke-width="3"/>'
+        g += f'<line x1="56" x2="584" y1="170" y2="170" stroke="{NAVY}" stroke-opacity="0.25" stroke-width="2" stroke-dasharray="6 6"/>'
+        g += big(f'{min(vals):.0%}'.replace('%', '<tspan font-size="40">%</tspan>'), label)
+    elif kind in ('ai', 'rebalance'):
+        hot = d['hot']
+        for j in range(40):
+            cx, cy = 60 + (j % 10) * 52, 190 + (j // 10) * 44
+            if kind == 'rebalance':
+                g += f'<circle cx="{cx}" cy="{cy}" r="15" fill="{ORANGE if j < hot else NAVY}" fill-opacity="{1 if j < hot else 0.85}"/>'
+            else:
+                off = j in hot
+                g += f'<circle cx="{cx}" cy="{cy}" r="15" fill="{NAVY}" fill-opacity="{0.15 if off else 0.85}"/>'
+                if off:
+                    g += f'<line x1="{cx - 10}" y1="{cy + 10}" x2="{cx + 10}" y2="{cy - 10}" stroke="{ORANGE}" stroke-width="4" stroke-linecap="round"/>'
+        g += big(d['big'], d['sub'])
+    elif kind == 'tax':
+        for j, (lbl, v) in enumerate([('Below 35', 400), ('35 to 50', 350), ('Above 50', 300)]):
+            y = 190 + j * 58
+            g += (f'<rect x="60" y="{y}" width="{v / 400 * 440:.0f}" height="40" rx="20" fill="{NAVY if j else ORANGE}" fill-opacity="{1 if not j else 0.85 - j * 0.2}"/>'
+                  f'<text x="80" y="{y + 27}" font-family="{FONT}" font-weight="700" font-size="17" fill="#fff">{lbl}</text>'
+                  f'<text x="{v / 400 * 440 + 72:.0f}" y="{y + 28}" font-family="{FONT}" font-weight="800" font-size="22" fill="{NAVY}">€{v}</text>')
+        g += big('20<tspan font-size="40">%</tspan>', 'of what you pay in comes back from IRS')
+    elif kind == 'costs':
+        fee, trade = d
+        tot = fee + trade
+        wf = fee / tot * 520
+        g += (f'<rect x="60" y="220" width="{wf:.0f}" height="56" rx="28" fill="{NAVY}"/>'
+              f'<rect x="{60 + wf - 28:.0f}" y="220" width="{520 - wf + 28:.0f}" height="56" rx="28" fill="{ORANGE}"/>'
+              f'<rect x="{60 + wf - 28:.0f}" y="220" width="28" height="56" fill="{NAVY}"/>'
+              f'<text x="84" y="256" font-family="{FONT}" font-weight="700" font-size="19" fill="#fff">Management fee {fee:.2%}</text>'
+              f'<text x="70" y="316" font-family="{FONT}" font-weight="600" font-size="17" fill="{NAVY}" fill-opacity="0.7">'
+              f'+ trading about {trade:.2%} a year</text>')
+        g += big(f'{tot:.2%}'.replace('%', '<tspan font-size="40">%</tspan>'), 'a year, all in, already in every number')
+    return f'<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{html.escape(a["title"])}">{_svg_bg(i)}{g}</svg>'
+
+
+def _covers(g, arts):
+    ours = g['ours']
+    f = ours['fund_eur']
+    gr = (1 + f).cumprod()
+    dd = gr / gr.cummax().clip(lower=1) - 1
+    last12 = f.iloc[-12:]
+    picks = ours['picks']
+    junes = sorted(picks['formation'].unique())
+    now, before = picks[picks['formation'] == junes[-1]], picks[picks['formation'] == junes[-2]]
+    n_new = int((~now['ticker'].isin(before['ticker'])).sum())
+    turn = ours['turnover'].iloc[1:].mean()
+    kinds = {
+        'Performance': ('month', ([float(v) for v in last12.values], f'{f.index[-1]:%B %Y}, the last 12 months')),
+        'Risk': ('fall', ([float(v) for v in dd.loc['2024-06':].values], 'from the 2024 peak, then back')),
+        'Process': ('ai', dict(hot={3, 9, 14, 22, 27, 31, 38}, big='Off the list', sub='AI-exposed industries, since June 2023')),
+        'Tax': ('tax', None),
+        'Costs': ('costs', (0.0125, 0.002 * turn)),
+        'Portfolio': ('rebalance', dict(hot=n_new, big=f'{n_new} new', sub=f'of 40 companies, June {pd.Timestamp(junes[-1]):%Y}')),
+    }
+    for a in arts:
+        a['cover'] = kinds[a['tag']]
+    return arts
 
 
 @st.dialog('Fund letter', width='large')
 def _read(a):
-    st.markdown(f'<div class="art-meta"><span class="tag">{a["tag"]}</span>{a["date"]} · {a["mins"]} min read</div>'
+    st.markdown(f'<div class="art-cover">{a["svg"]}</div>'
+                f'<div class="art-meta"><span class="tag">{a["tag"]}</span>{a["date"]} · {a["mins"]} min read</div>'
                 f'<h2 class="art-title">{html.escape(a["title"])}</h2>' + ''.join(f'<p class="art-p">{p}</p>' for p in a['body'] if p)
                 + '<p class="note">Written by the fund team from the backtest data. Illustrative: a university project, '
                   'not a live fund.</p>', unsafe_allow_html=True)
+
+
+def _slide(step):
+    ss = st.session_state
+    ss['slide'] = (ss.get('slide', 0) + step) % ss['_n_slides']
+
+
+@st.fragment
+def _carousel(arts):
+    ss = st.session_state
+    ss['_n_slides'] = len(arts)
+    i = ss.setdefault('slide', 0) % len(arts)
+    a = arts[i]
+    dots = ''.join(f'<i class="{"on" if j == i else ""}"></i>' for j in range(len(arts)))
+    with st.container(key='carousel'):
+        svg = a['svg'].replace('xMidYMid slice', 'xMinYMid slice')
+        st.markdown(f'<div class="slide"><div class="sl-cover">{svg}</div><div class="sl-body">'
+                    f'<div class="art-meta"><span class="tag">{a["tag"]}</span>{a["date"]} · {a["mins"]} min read</div>'
+                    f'<div class="sl-title">{html.escape(a["title"])}</div><p class="sl-teaser">{a["teaser"]}</p>'
+                    f'<div class="sl-dots">{dots}<span class="num">{i + 1} / {len(arts)}</span></div></div></div>',
+                    unsafe_allow_html=True)
+        with st.container(key='car_ctrl', horizontal=True, vertical_alignment='center', gap='small'):
+            st.button('Read the letter', key='car_read', on_click=_read, args=(a,), type='primary', icon=':material/article:')
+            st.space('stretch')
+            st.button('', key='car_prev', on_click=_slide, args=(-1,), icon=':material/arrow_back:', help='Previous letter')
+            st.button('', key='car_next', on_click=_slide, args=(1,), icon=':material/arrow_forward:', help='Next letter')
 
 
 def insights(g):
     header('Fund letters.', '<span class="first">What moved the fund, what the rule bought and why.</span> Written by '
            'the team from the backtest data, in plain language.', kicker='Insights')
     demo_note('Illustrative letters for a university project. The figures come from the backtest; the fund is not live.')
-    arts = _articles(g)
-    feat, rest = arts[0], arts[1:]
+    arts = _covers(g, _articles(g))
+    for i, a in enumerate(arts):
+        a['svg'] = cover(a, i)
     with st.container(key='sec_feat'):
-        with st.container(key='art_feat'):
-            st.markdown(f'<div class="art-meta"><span class="tag">{feat["tag"]}</span>{feat["date"]} · Latest</div>'
-                        f'<div class="feat-title">{html.escape(feat["title"])}</div><p class="feat-teaser">{feat["teaser"]}</p>',
-                        unsafe_allow_html=True)
-            st.button('Read the letter', key='read_0', on_click=_read, args=(feat,), icon=':material/article:')
+        _carousel(arts)
+
     with st.container(key='sec_grid'):
-        cols = st.columns(2, gap='small')
-        for i, a in enumerate(rest):
-            with cols[i % 2].container(key=f'art_{i + 1}'):
-                st.markdown(f'<div class="art-meta"><span class="tag">{a["tag"]}</span>{a["date"]} · {a["mins"]} min</div>'
-                            f'<div class="art-title-s">{html.escape(a["title"])}</div><p class="art-teaser">{a["teaser"]}</p>',
-                            unsafe_allow_html=True)
-                st.button('Read', key=f'read_{i + 1}', on_click=_read, args=(a,), type='tertiary', icon=':material/chevron_right:')
+        st.markdown('<h2 class="sec-title">All letters</h2>', unsafe_allow_html=True)
+        for row in range(0, len(arts), 3):
+            cols = st.columns(3, gap='small')
+            for col, (j, a) in zip(cols, list(enumerate(arts))[row:row + 3]):
+                with col.container(key=f'art_{j}'):
+                    st.markdown(f'<div class="thumb">{a["svg"]}</div>'
+                                f'<div class="art-meta"><span class="tag">{a["tag"]}</span>{a["date"]} · {a["mins"]} min</div>'
+                                f'<div class="art-title-s">{html.escape(a["title"])}</div><p class="art-teaser">{a["teaser"]}</p>',
+                                unsafe_allow_html=True)
+                    st.button('Read', key=f'read_{j}', on_click=_read, args=(a,), type='tertiary', icon=':material/chevron_right:')
 
     with st.container(key='sec_news'):
         with g['card']('newsletter', 'Get the monthly letter', 'One email a month: performance, the rule, and nothing else.'):
@@ -598,9 +791,9 @@ def contact(g):
                         ss['sent'] = dict(name=name.strip(), email=email.strip(), topic=topic or 'your question',
                                           ref=f'PPR-{np.random.default_rng(abs(hash(email)) % 2**32).integers(1000, 9999)}')
                         st.rerun()
-    with right:
+    with right.container(key='contact_right'):
         st.markdown(
-            '<div class="reach"><div class="rc"><span class="material-symbols-rounded">mail</span><div><b>Email</b>'
+            '<div class="reach-wrap"><div class="reach"><div class="rc"><span class="material-symbols-rounded">mail</span><div><b>Email</b>'
             '<span>ppr@groupac.example</span></div></div>'
             '<div class="rc"><span class="material-symbols-rounded">schedule</span><div><b>Hours</b>'
             '<span>Monday to Friday, 9:00–18:00</span></div></div>'
@@ -608,7 +801,7 @@ def contact(g):
             '<span>Nova SBE, Carcavelos</span></div></div></div>'
             '<div class="team"><div class="team-t">The team behind the fund</div>' + ''.join(
                 f'<div class="mate"><span class="av">{n[0]}{n.split()[-1][0]}</span>{n}</div>' for n in TEAM)
-            + '</div>', unsafe_allow_html=True)
+            + '</div></div>', unsafe_allow_html=True)
 
     with st.container(key='sec_faq'):
         st.markdown('<h2 class="sec-title">Common questions</h2>', unsafe_allow_html=True)

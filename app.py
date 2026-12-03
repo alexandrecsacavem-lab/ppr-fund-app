@@ -38,8 +38,8 @@ st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', la
 # --- Look and feel ----------------------------------------------------------------------------------------
 # Tokens: see DESIGN.md. The accent is the fund and nothing else; green and red only mark better and worse.
 # Two looks, switched at the top of the page: dark (gold on black) and light (deep gold on white).
-st.session_state.setdefault('light', False)
-LIGHT = st.session_state['light']
+st.session_state.setdefault('dark', False)                         # light is the default look
+LIGHT = not st.session_state['dark']
 if not LIGHT:
     BG, S1, S2, S3 = '#000000', '#1C1C1E', '#2C2C2E', '#3A3A3C'
     T1, T2, T3, T4 = '#F5F5F7', '#D1D1D6', '#8E8E93', '#636366'
@@ -273,7 +273,7 @@ intro.render(end=_g.iloc[-1], start=_g.index[0], stop=_g.index[-1])
 with st.container(key='appbar', horizontal=True, vertical_alignment='center'):
     st.markdown('<div class="brand"><span class="logo"></span><span class="bname">PPR Quality</span>'
                 '<span class="btag">Small &amp; mid-cap retirement fund</span></div>', unsafe_allow_html=True)
-    st.toggle('Light mode', key='light')
+    st.toggle('Dark mode', key='dark')
 
 if PAGE == 'fund':
     st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
@@ -409,6 +409,7 @@ if PAGE == 'fund':
                     unsafe_allow_html=True)
 
 
+    pages.glance(globals())
     pages.trust(globals())
 
 
