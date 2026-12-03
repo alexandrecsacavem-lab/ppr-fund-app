@@ -174,9 +174,12 @@ if PAGE == 'fund':
             n = len(CHANGED)
             status = ('<span class="status">Base case</span>' if not n else
                       f'<span class="status changed">{n} change{"s" if n > 1 else ""}</span>')
-            st.markdown(f'<div class="side-head"><span class="side-title">Strategy</span>{status}</div>',
+            st.markdown(f'<div class="side-head"><span class="side-title">Assumptions</span>{status}</div>',
                         unsafe_allow_html=True)
             st.button('Reset', on_click=reset, type='tertiary', disabled=at_base, key='reset')
+        st.markdown('<div class="assume-cta"><span class="material-symbols-rounded">tune</span><div><b>Change the assumptions '
+                    'here.</b> Move the sliders and switches to change the fund’s rules, costs and currency, and see the '
+                    'impact on every number on the page.</div></div>', unsafe_allow_html=True)
 
         st.markdown('<div class="group-title">Scoring weights</div>', unsafe_allow_html=True)
         with st.container(key='grp_weights'):
@@ -301,6 +304,11 @@ if PAGE == 'fund':
         'gates, and buys the best 40 at equal weights.</span> It is held through a PPR, so savers get the tax deduction on '
         'the way in and pay 8% on the way out. This page reruns the backtest from July 2014 to October 2026: change the '
         'rule on the left and see what would have happened.</p>', unsafe_allow_html=True)
+
+    st.markdown('<div class="assume-hint"><span class="material-symbols-rounded">tune</span><span><b>This is an interactive '
+                'backtest.</b> <span class="ah-desk">Change the assumptions in the panel on the left</span>'
+                '<span class="ah-mob">Tap <b>»</b> at the top left to open the assumptions</span> and every result below '
+                'updates.</span></div>', unsafe_allow_html=True)
 
     # --- Opening animation, right after the introduction -------------------------------------------------
     _last_beat = (f'€1 <em>→</em> €{_g.iloc[-1]:.2f}', f'{_cagr:.1%} a year after all costs, {_g.index[0]:%Y}–{_g.index[-1]:%Y}.')

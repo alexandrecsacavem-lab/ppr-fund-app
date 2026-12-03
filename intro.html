@@ -78,6 +78,7 @@ const DATA = __DATA__;
   #ppr-intro .sub { margin: 28px 0 0; font-weight: 500; font-size: clamp(17px, 1.7vw, 22px); line-height: 1.4; max-width: 34ch;
     color: rgba(11,31,58,0.78); opacity: 0; transform: translateY(12px); transition: all 700ms cubic-bezier(0.2,0.8,0.2,1) 900ms; }
   #ppr-intro .on .sub { opacity: 1; transform: none; }
+  #ppr-intro .sub .why { display: block; margin-top: 12px; font-weight: 700; color: #0B1F3A; }
   #ppr-intro .hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; flex-direction: column;
     align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: rgba(11,31,58,0.6); z-index: 3; transition: opacity 400ms; white-space: nowrap; }
   #ppr-intro .hint span { display: block; flex: none; box-sizing: border-box; width: 22px; height: 34px; border: 2px solid rgba(11,31,58,0.35); border-radius: 12px; position: relative; }
@@ -132,7 +133,7 @@ const DATA = __DATA__;
     <div class="dots"><b class="on"></b><b></b></div>
     <section class="step step1 on">
       <h1>${words('Are you ready to build wealth that')} <span class="w o" style="transition-delay:720ms">outlasts</span> <span class="w o" style="transition-delay:810ms">you?</span></h1>
-      <p class="sub">A retirement fund for Portuguese savers, built on 40 quality companies and a rule you can read.</p>
+      <p class="sub">A retirement fund for Portuguese savers, built on 40 quality companies and a rule you can read. <b class="why">This app is its backtest: change the assumptions and see how the fund would have done.</b></p>
     </section>
     <section class="step step2">
       <h1>${words('Retirement runs on')} <span class="w o" style="transition-delay:480ms">trust.</span></h1>

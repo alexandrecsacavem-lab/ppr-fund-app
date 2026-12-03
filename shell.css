@@ -440,3 +440,15 @@ table.perf th:last-child, table.perf td:last-child { padding-right: 0 !important
 .st-key-car_ctrl { flex-wrap: nowrap !important; }
 @media (max-width: 760px) { .st-key-car_read button { padding: 0 14px !important; } .st-key-car_ctrl [data-testid="stSpace"] { min-width: 0 !important; } }
 @media (max-width: 640px) { .demo-note { border-radius: 14px; align-items: flex-start; } .demo-note .dn-dot { margin-top: 6px; flex-shrink: 0; } }
+
+/* ---------- Assumptions: make it obvious where the inputs are ---------- */
+.assume-cta { display: flex; gap: 10px; align-items: flex-start; margin: 2px 0 10px; padding: 12px 14px; border-radius: 14px;
+  background: var(--acc-soft); border: 1px solid rgba(var(--acc-rgb), 0.45); font-size: 13px; line-height: 1.45; color: var(--t2); }
+.assume-cta b { color: var(--t1); }
+.assume-cta .material-symbols-rounded, .assume-hint .material-symbols-rounded { font-family: 'Material Symbols Rounded'; font-size: 20px;
+  color: var(--acc-text); line-height: 1; }
+.assume-hint { display: flex; gap: 10px; align-items: center; margin: 4px 0 20px; padding: 12px 16px; border-radius: 14px;
+  background: var(--acc-soft); border: 1px solid rgba(var(--acc-rgb), 0.45); font-size: 14px; line-height: 1.45; color: var(--t2); width: fit-content; max-width: 100%; }
+.assume-hint b { color: var(--t1); }
+.assume-hint .ah-mob { display: none; }
+@media (max-width: 760px) { .assume-hint .ah-desk { display: none; } .assume-hint .ah-mob { display: inline; } }
