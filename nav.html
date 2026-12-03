@@ -29,5 +29,11 @@ const PAGE = __PAGE__;
     }
   };
   run(); setTimeout(run, 300); setTimeout(run, 1200);
+  // On a phone the PPR league scrolls sideways: bring our column into view.
+  const centre = () => { for (const lg of doc.querySelectorAll('.league')) {
+    const ours = lg.querySelector('.lt-col.ours');
+    if (ours && lg.scrollWidth > lg.clientWidth && !lg.dataset.centred) {
+      lg.dataset.centred = '1'; lg.scrollLeft = ours.offsetLeft - (lg.clientWidth - ours.offsetWidth) / 2; } } };
+  setTimeout(centre, 400); setTimeout(centre, 1500);
 })();
 </script></body></html>

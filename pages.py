@@ -389,6 +389,14 @@ def glance(g):
 # =====================================================================================================================
 # Compare: where the fund sits among Portugal's PPRs, the long run, and alpha
 # =====================================================================================================================
+def _monogram(house):
+    # A badge with the fund house's initials, in place of a logo (we do not reproduce other companies' logos)
+    words = [w for w in house.replace('&', ' ').split() if w.lower() not in ('de', 'da', 'do')]
+    ini = ''.join(w[0] for w in words[:2]).upper() if len(words) > 1 else house[:2].upper()
+    hue = sum(map(ord, house)) * 47 % 360                                  # a stable colour per house
+    return f'<span class="mono" style="--hue:{hue}">{html.escape(ini)}</span>'
+
+
 def compare(g):
     base, mkt = g['ours']['fund_eur'], g['ours']['market_eur']
     win = base.loc['2023-03-31':]                                         # March 2023 to the end: the peers' window
@@ -398,65 +406,139 @@ def compare(g):
     vol = base.std() * np.sqrt(12)
     sri = S.risk_class(vol)
     ahead = [p for p in PEERS if p[2] > ann]                               # top-10 PPRs with a higher annualised return
+    rank = len(ahead) + 1
     in_top10 = ann >= PEERS[-1][2]
-    lead = ('Ahead of the typical Portuguese PPR, with an edge built for the long run.' if ann > PPR_MEDIAN else
-            'Behind the typical Portuguese PPR over the last few years; the case for the fund rests on the long run.')
-    header('How we compare.', f'<span class="first">{lead}</span> '
-           'Here is the evidence, including the parts that do not flatter us.', kicker='Compare')
+    r = g['returns']
+    since = g['cagr_of']('Base case') * 100                               # since inception, July 2014
+    mkt_since = g['cagr_of']('Market (IJH+IJR)') * 100
+    value = 10000 * (1 + r['Base case']).prod()
+    start, stop = r.index[0], r.index[-1]
 
-    lo_, hi_ = 0, 18
-    pos = lambda v: (v - lo_) / (hi_ - lo_) * 100
-    marks = [(PPR_MEDIAN, 'Median PPR', 'm below'), (PPR_MEAN, 'Average PPR', 'm above'),
-             (PEERS[-1][2], 'Top-10 entry', 'm below'), (PEERS[0][2], 'Best PPR', 'm above')]
-    same5 = sum(1 for p in PEERS if p[4] == sri)
-    with st.container(key='sec_strip'):
-        with g['card']('strip', 'Where we would sit among Portugal’s PPRs',
-                       f'Annualised return, {span}, {PPR_COUNT} PPRs sold in Portugal'):
-            ticks = ''.join(f'<span class="tk" style="left:{pos(v):.2f}%">{v}%</span>' for v in range(0, 19, 3))
-            mk = ''.join(f'<div class="{c}" style="left:{pos(v):.2f}%"><i></i><span>{n}<b class="num">{v:.1f}%</b></span></div>'
-                         for v, n, c in marks)
-            st.markdown(
-                f'<div class="strip"><div class="st-track"><div class="st-fill" style="width:{pos(ann):.2f}%"></div></div>'
-                f'{mk}<div class="m ours" style="left:{pos(ann):.2f}%"><i></i><span>PPR Quality<b class="num">{ann:.1f}%</b></span></div>'
-                f'<div class="st-ticks">{ticks}</div></div>', unsafe_allow_html=True)
-            vs = lambda d, what: f'a year {"above" if d >= 0 else "below"} the {what} PPR'
-            sri_txt = (f'risk class, the same as {same5} of the 10 best PPRs' if same5 else
-                       f'risk class; the 10 best PPRs are rated {min(p[4] for p in PEERS)} to {max(p[4] for p in PEERS)}')
-            tiles = [(f'{cum:+.1f}%', f'in total over these {n_months} months'),
-                     (f'{ann - PPR_MEDIAN:+.1f} pts', vs(ann - PPR_MEDIAN, 'median')),
-                     (f'{ann - PPR_MEAN:+.1f} pts', vs(ann - PPR_MEAN, 'average')),
-                     (f'{sri} of 7', sri_txt)]
-            st.markdown('<div class="tiles">' + ''.join(f'<div class="tile"><b class="num">{a}</b><span>{b}</span></div>'
-                                                       for a, b in tiles) + '</div>', unsafe_allow_html=True)
-            rank_txt = (f'That would place it in the top ten, around {len(ahead) + 1}th of {PPR_COUNT + 1}. ' if in_top10 else '')
-            st.markdown(f'<p class="note">{rank_txt}This window starts in {win.index[0]:%B %Y} and is under four years long, '
-                        f'too short to judge a fund built for ten. Our fund is a backtest; the other PPRs are real funds. '
-                        f'{PEER_SOURCE.split(";")[0]}.</p>', unsafe_allow_html=True)
+    if in_top10:
+        lead = (f'{since:.1f}% a year since {start:%Y}, and a place among Portugal’s ten best PPRs over the last '
+                f'{n_months} months.')
+    elif ann > PPR_MEDIAN:
+        lead = f'{since:.1f}% a year since {start:%Y}, and ahead of the typical Portuguese PPR in recent years.'
+    else:
+        lead = f'{since:.1f}% a year since {start:%Y}; behind the typical Portuguese PPR in recent years.'
+    header('How we compare.', f'<span class="first">{lead}</span> The evidence, with every window stated.',
+           kicker='Compare')
 
+    # --- Hero: since inception, and the same window as the peers ---------------------------------------------
+    with st.container(key='sec_cmp_hero'):
+        rank_txt = (f'Around <b>#{rank} of {PPR_COUNT + 1}</b> PPRs' if in_top10 else
+                    f'<b>{ann - PPR_MEDIAN:+.1f} pts</b> a year vs the median PPR')
+        st.markdown(
+            f'<div class="cmp-hero">'
+            f'<div class="ch-main"><div class="ch-k">Since inception · {start:%b %Y} – {stop:%b %Y}</div>'
+            f'<div class="ch-big num">{since:.1f}%<small> a year</small></div>'
+            f'<div class="ch-sub">€10,000 became <b class="num">€{value:,.0f}</b> after every cost and fee. '
+            f'US small and mid caps: {mkt_since:.1f}% a year.</div></div>'
+            f'<div class="ch-side"><div class="ch-k">Same window as Portugal’s PPRs · {win.index[0]:%b %Y} – {stop:%b %Y}</div>'
+            f'<div class="ch-mid num">{ann:.1f}%<small> a year</small></div>'
+            f'<div class="ch-pills"><span class="pill gold">{rank_txt}</span>'
+            f'<span class="pill">{cum:+.1f}% in {n_months} months</span>'
+            f'<span class="pill">{ann - PPR_MEDIAN:+.1f} pts vs median</span>'
+            f'<span class="pill">Risk class {sri} of 7</span></div></div>'
+            f'</div>', unsafe_allow_html=True)
+        st.markdown(f'<p class="note">Our fund is a backtest; the other PPRs are real funds. Each figure is compared only '
+                    f'over the same months: the peers’ published returns start in {win.index[0]:%B %Y}, so they sit next '
+                    f'to our {ann:.1f}%, not our {since:.1f}%.</p>', unsafe_allow_html=True)
+
+    # --- League: the ten best PPRs and us, with fund-house badges ---------------------------------------------
+    rows = [dict(name=n, house=h, ann=a, cum=c, sri=s_, ours=False) for n, h, a, c, s_ in PEERS]
+    rows.append(dict(name='PPR Quality', house='Our fund (backtest)', ann=round(ann, 1), cum=round(cum), sri=sri, ours=True))
+    rows.sort(key=lambda x: (-x['ann'], not x['ours']))
+    top = max(x['ann'] for x in rows)
+    with st.container(key='sec_league'):
+        with g['card']('league', 'Portugal’s ten best PPRs, and us',
+                       f'Annualised return, {span}. {PPR_COUNT} PPRs sold in Portugal'):
+            bars = ''
+            for i, x in enumerate(rows):
+                h = max(x['ann'], 0) / top * 100
+                logo = '<span class="mono ours-logo"></span>' if x['ours'] else _monogram(x['house'])
+                badge = f'<span class="lt-rank">#{rank}</span>' if x['ours'] else ''
+                bars += (f'<div class="lt-col{" ours" if x["ours"] else ""}" style="--h:{h:.1f}%;--d:{i * 60}ms">'
+                         f'<div class="lt-v num">{badge}{x["ann"]:.{1 if x["ours"] else 0}f}%</div>'
+                         f'<div class="lt-track"><div class="lt-bar"></div></div>'
+                         f'<div class="lt-logo">{logo}</div>'
+                         f'<div class="lt-n">{html.escape(x["name"])}</div><div class="lt-h">{html.escape(x["house"])}</div>'
+                         f'<div class="lt-c num">{x["cum"]:.0f}%</div>'
+                         f'<div class="lt-s"><span class="sri s{x["sri"]}">{x["sri"]}</span></div></div>')
+            lines = ''.join(f'<div class="lt-line" style="bottom:calc(var(--track) * {v / top:.4f})">'
+                            f'<span class="{p_}">{lbl} {v:.1f}%</span></div>'
+                            for v, lbl, p_ in [(PPR_MEAN, 'Average PPR', 'up'), (PPR_MEDIAN, 'Median PPR', 'down')])
+            st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
+                        f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
+                        f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
+            lower_risk = sum(1 for p_ in ahead if p_[4] < sri)
+            verdict = (f'Over these {n_months} months our backtest earned {ann:.1f}% a year: '
+                       + (f'{ann - PPR_MEDIAN:.1f} points a year above the median PPR and inside the top ten.'
+                          if in_top10 else f'{ann - PPR_MEDIAN:+.1f} points a year against the median PPR.'))
+            st.markdown(f'<div class="prose"><p><span class="verdict">{verdict}</span> '
+                        + (f'{"All ten" if len(ahead) == 10 else len(ahead)} of the leaders earned more'
+                           + (f', {lower_risk} of them at a lower risk class' if lower_risk else '') + '. ' if ahead else '')
+                        + 'Badges show each fund house’s initials.</p></div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="note">{PEER_SOURCE}</p>', unsafe_allow_html=True)
+
+    # --- Return against risk ------------------------------------------------------------------------------
+    with st.container(key='sec_map'):
+        with g['card']('map', 'Return against risk', f'Annualised return, {span}, by risk class (SRI)'):
+            df = pd.DataFrame(rows)
+            df['who'] = np.where(df['ours'], 'Our fund (backtest)', 'Top 10 PPRs')
+            peers = ~df['ours']
+            jitter = df[peers].groupby('sri').cumcount()
+            df['x'] = df['sri'].astype(float)
+            df.loc[peers, 'x'] = df.loc[peers, 'sri'] + (jitter - df[peers].groupby('sri')['sri'].transform('count').sub(1) / 2) * 0.12
+            df.loc[peers & (df['sri'] == sri), 'x'] += 0.35
+            x_ = alt.X('x:Q', scale=alt.Scale(domain=[3.4, 6.7]), axis=alt.Axis(values=list(range(4, 7)), labelExpr="'Class ' + datum.value"))
+            y_ = alt.Y('ann:Q', scale=alt.Scale(domain=[0, 18]), axis=alt.Axis(labelExpr="datum.value + '%'"))
+            band = alt.Chart(pd.DataFrame({'y': [PPR_MEDIAN], 't': [f'Median PPR {PPR_MEDIAN}%']}))
+            med = band.mark_rule(color=g['T3'], strokeDash=[4, 4]).encode(y='y:Q')
+            medt = band.mark_text(align='left', dx=4, dy=-8, color=g['T3'], fontSize=12).encode(y='y:Q', x=alt.value(0), text='t:N')
+            pts = alt.Chart(df).mark_circle(opacity=1, stroke=g['BG'], strokeWidth=2).encode(
+                x=x_, y=y_, size=alt.condition('datum.ours', alt.value(320), alt.value(110)),
+                color=alt.Color('who:N', scale=alt.Scale(domain=['Our fund (backtest)', 'Top 10 PPRs'],
+                                                         range=[g['ACCENT'], g['BENCH1']]), legend=None),
+                tooltip=[alt.Tooltip('name:N', title='Fund'), alt.Tooltip('house:N', title='Manager'),
+                         alt.Tooltip('ann:Q', title='A year (%)'), alt.Tooltip('sri:Q', title='Risk class')])
+            lab = alt.Chart(df[df['ours']]).mark_text(align='right', dx=-16, fontSize=13, fontWeight=700, color=g['ACCENT']).encode(
+                x=x_, y=y_, text=alt.value(f'PPR Quality {ann:.1f}%'))
+            g['legend_items']([('Our fund (backtest)', g['ACCENT'], False), ('Top 10 PPRs', g['BENCH1'], False)])
+            st.altair_chart(g['style'](med + medt + pts + lab, height=320), width='stretch', theme=None)
+            same = [p_ for p_ in PEERS if p_[4] == sri]
+            better_same = sum(1 for p_ in same if p_[2] > ann)
+            st.markdown(f'<p class="note">Class {sri} means a volatility of {g["SRI_BAND"][sri]} a year; ours was {vol:.1%} '
+                        f'over {start:%Y}–{stop:%Y}. Among the {len(same)} leaders in the same class, '
+                        f'{better_same} earned more than us over this window.</p>', unsafe_allow_html=True)
+
+    # --- The long run, against the market and the universe ----------------------------------------------------
     with st.container(key='sec_long'):
-        r = g['returns']
         cols = [('PPR Quality (backtest)', 'Base case', g['ACCENT']), ('Every eligible stock, equal weights', 'Opportunity set', g['BENCH1']),
                 ('US small and mid-cap ETFs', 'Market (IJH+IJR)', g['BENCH2'])]
         vals = [(n, 10000 * (1 + r[c]).prod(), g['cagr_of'](c), col) for n, c, col in cols]
-        top = max(v for _, v, _, _ in vals)
+        top_v = max(v for _, v, _, _ in vals)
         with g['card']('long', 'The long run, where the rule shows its edge',
-                       f'€10,000 invested in June 2014, value in October 2026, after all costs'):
+                       f'€10,000 invested in {start - pd.offsets.MonthEnd(1):%B %Y}, value in {stop:%B %Y}, after all costs'):
             st.markdown('<div class="vs long">' + ''.join(
                 f'<div class="vs-row"><span>{html.escape(n)}</span><b class="num">€{v:,.0f}<em>{c:.1%} a year</em></b></div>'
-                f'<div class="vs-bar"><i style="width:{v / top * 100:.1f}%;background:{col}"></i></div>'
+                f'<div class="vs-bar"><i style="width:{v / top_v * 100:.1f}%;background:{col}"></i></div>'
                 for n, v, c, col in vals) + '</div>', unsafe_allow_html=True)
-            short = ['the universe it picks from', 'the market']                 # the two benchmarks, in vals order
+            short = ['the universe it picks from', 'the market']
             beat = [short[i] for i, (_, v, _, _) in enumerate(vals[1:]) if vals[0][1] > v]
             verdict = ('the rule beat both the market and the universe it picks from' if len(beat) == 2 else
                        f'the rule beat {beat[0]}, but not {[x for x in short if x not in beat][0]}' if beat else
                        'the rule did not beat either benchmark')
+            extra = vals[0][1] - vals[2][1]
             st.markdown(f'<p class="note">Twelve years cover a full cycle: the 2020 crash, the 2022 rate shock and the 2025 '
-                        f'fall. Over that span {verdict}.</p>', unsafe_allow_html=True)
+                        f'fall. Over that span {verdict}, ending €{extra:,.0f} ahead of the ETFs on €10,000.</p>',
+                        unsafe_allow_html=True)
 
+    # --- Alpha ---------------------------------------------------------------------------------------------
     with st.container(key='sec_alpha'):
         vs_mkt = S.performance(r['Base case'], r['Market (IJH+IJR)'], g['rf_eur'])
         vs_opp = S.performance(r['Base case'], r['Opportunity set'], g['rf_eur'])
-        with g['card']('alpha', 'What our stock picking adds', 'Alpha: yearly return left after the market’s own move, 2014–2026'):
+        with g['card']('alpha', 'What our stock picking adds', f'Alpha: yearly return left after the market’s own move, {start:%Y}–{stop:%Y}'):
             tiles = [(f'{vs_mkt["Alpha (annualised)"]:+.1%}', 'Alpha vs the market', f't-statistic {vs_mkt["Alpha t-statistic"]:.2f}'),
                      (f'{vs_opp["Alpha (annualised)"]:+.1%}', 'Alpha vs every eligible stock', f't-statistic {vs_opp["Alpha t-statistic"]:.2f}'),
                      (f'{vs_mkt["Beta"]:.2f}', 'Beta', 'Moves about one-for-one with the market'),
@@ -466,43 +548,16 @@ def compare(g):
                 + '</div>', unsafe_allow_html=True)
             a, t = vs_mkt['Alpha (annualised)'], vs_mkt['Alpha t-statistic']
             if a > 0 and t < 2:
-                head = ('The alpha is positive, but twelve years are not enough to prove it is skill rather than luck</span> '
-                        f'(a t-statistic of {t:.2f}, below the usual threshold of 2).')
+                head = (f'{a:.1%} a year above what the market explains</span>, though twelve years are not enough to '
+                        f'prove it is skill rather than luck (a t-statistic of {t:.2f}, below the usual threshold of 2).')
             elif a > 0:
-                head = (f'The alpha is positive and statistically significant</span> (a t-statistic of {t:.2f}), though a '
-                        'backtest on one sample can still flatter a rule.')
+                head = (f'{a:.1%} a year above what the market explains, and statistically significant</span> '
+                        f'(a t-statistic of {t:.2f}), though a backtest on one sample can still flatter a rule.')
             else:
                 head = f'Against the market, the alpha is not positive</span> (a t-statistic of {t:.2f}).'
             st.markdown(f'<div class="prose"><p><span class="verdict">{head} That is why we do not sell '
                         'you a number. We sell a process: a written rule, applied the same way every June, inside a tax '
                         'wrapper that pays you to stay invested.</p></div>', unsafe_allow_html=True)
-
-    rows = [dict(name=n, house=h, ann=a, cum=c, sri=s, ours=False) for n, h, a, c, s in PEERS]
-    rows.append(dict(name='PPR Quality', house='Our fund (backtest)', ann=round(ann, 1), cum=round(cum), sri=sri, ours=True))
-    rows.sort(key=lambda r: -r['ann'])
-    top = max(r['ann'] for r in rows)
-    with st.container(key='sec_full'):
-        with st.expander('See the ten best PPRs over the same window', key='full_table'):
-            bars = ''
-            for i, r_ in enumerate(rows):
-                h = max(r_['ann'], 0) / top * 100
-                bars += (f'<div class="lt-col{" ours" if r_["ours"] else ""}" style="--h:{h:.1f}%;--d:{i * 60}ms">'
-                         f'<div class="lt-v num">{r_["ann"]:.{1 if r_["ours"] else 0}f}%</div><div class="lt-track"><div class="lt-bar"></div></div>'
-                         f'<div class="lt-n">{html.escape(r_["name"])}</div><div class="lt-h">{html.escape(r_["house"])}</div>'
-                         f'<div class="lt-c num">{r_["cum"]:.0f}%</div>'
-                         f'<div class="lt-s"><span class="sri s{r_["sri"]}">{r_["sri"]}</span></div></div>')
-            lines = ''.join(f'<div class="lt-line" style="bottom:calc(var(--track) * {v / top:.4f})">'
-                            f'<span class="{p}">{lbl} {v:.1f}%</span></div>' for v, lbl, p in [(PPR_MEAN, 'Average PPR', 'up'), (PPR_MEDIAN, 'Median PPR', 'down')])
-            st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
-                        f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
-                        f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
-            lower_risk = sum(1 for p in ahead if p[4] < sri)
-            if ahead:
-                lead_txt = (f'{"All ten" if len(ahead) == 10 else f"{len(ahead)} of the ten"} earned more over these {n_months} months'
-                            + (f', {lower_risk} of them at a lower risk class than ours. ' if lower_risk else '. '))
-            else:
-                lead_txt = f'None of the ten earned more over these {n_months} months. '
-            st.markdown(f'<p class="note">{lead_txt}{PEER_SOURCE}</p>', unsafe_allow_html=True)
 
 
 # =====================================================================================================================
