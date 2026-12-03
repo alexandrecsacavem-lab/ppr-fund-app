@@ -10,8 +10,11 @@ The app's other screens, next to the fund dashboard in app.py:
 Each function takes `g`, the app's globals, so it reuses the same data, colours and helpers (card, ledger, style...).
 All projections are illustrations built from the backtest; every screen says so.
 """
+import base64
 import html
 import math
+import pathlib
+import re
 
 import altair as alt
 import numpy as np
@@ -389,8 +392,18 @@ def glance(g):
 # =====================================================================================================================
 # Compare: where the fund sits among Portugal's PPRs, the long run, and alpha
 # =====================================================================================================================
+LOGO_DIR = pathlib.Path(__file__).parent / 'static' / 'logos'
+
+
 def _monogram(house):
-    # A badge with the fund house's initials, in place of a logo (we do not reproduce other companies' logos)
+    # The fund house's logo if the team has added one to static/logos/ (file named after the house, e.g.
+    # oxy-capital.png or bbva.svg); otherwise a badge with its initials.
+    slug = re.sub(r'[^a-z0-9]+', '-', house.lower()).strip('-')
+    for ext, mime in (('svg', 'image/svg+xml'), ('png', 'image/png'), ('jpg', 'image/jpeg'), ('webp', 'image/webp')):
+        f = LOGO_DIR / f'{slug}.{ext}'
+        if f.exists():
+            return (f'<span class="mono logo"><img alt="{html.escape(house)}" '
+                    f'src="data:{mime};base64,{base64.b64encode(f.read_bytes()).decode()}"></span>')
     words = [w for w in house.replace('&', ' ').split() if w.lower() not in ('de', 'da', 'do')]
     ini = ''.join(w[0] for w in words[:2]).upper() if len(words) > 1 else house[:2].upper()
     hue = sum(map(ord, house)) * 47 % 360                                  # a stable colour per house
@@ -440,10 +453,10 @@ def compare(g):
             f'<span class="pill">{cum:+.1f}% in {n_months} months</span>'
             f'<span class="pill">{ann - PPR_MEDIAN:+.1f} pts vs median</span>'
             f'<span class="pill">Risk class {sri} of 7</span></div></div>'
+            f'<p class="ch-note">Our fund is a backtest; the other PPRs are real funds. Each figure is compared only over '
+            f'the same months: the peers’ published returns start in {win.index[0]:%B %Y}, so they sit next to our '
+            f'{ann:.1f}%, not our {since:.1f}%.</p>'
             f'</div>', unsafe_allow_html=True)
-        st.markdown(f'<p class="note">Our fund is a backtest; the other PPRs are real funds. Each figure is compared only '
-                    f'over the same months: the peers’ published returns start in {win.index[0]:%B %Y}, so they sit next '
-                    f'to our {ann:.1f}%, not our {since:.1f}%.</p>', unsafe_allow_html=True)
 
     # --- League: the ten best PPRs and us, with fund-house badges ---------------------------------------------
     rows = [dict(name=n, house=h, ann=a, cum=c, sri=s_, ours=False) for n, h, a, c, s_ in PEERS]
@@ -465,9 +478,9 @@ def compare(g):
                          f'<div class="lt-n">{html.escape(x["name"])}</div><div class="lt-h">{html.escape(x["house"])}</div>'
                          f'<div class="lt-c num">{x["cum"]:.0f}%</div>'
                          f'<div class="lt-s"><span class="sri s{x["sri"]}">{x["sri"]}</span></div></div>')
-            lines = ''.join(f'<div class="lt-line" style="bottom:calc(var(--track) * {v / top:.4f})">'
-                            f'<span class="{p_}">{lbl} {v:.1f}%</span></div>'
-                            for v, lbl, p_ in [(PPR_MEAN, 'Average PPR', 'up'), (PPR_MEDIAN, 'Median PPR', 'down')])
+            lines = ''.join(f'<div class="lt-line {p_}" style="bottom:calc(var(--track) * {v / top:.4f})">'
+                            f'<span>{lbl}<b class="num">{v:.1f}%</b></span></div>'
+                            for v, lbl, p_ in [(PPR_MEAN, 'Average', 'up'), (PPR_MEDIAN, 'Median', 'down')])
             st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
                         f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
                         f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
@@ -478,7 +491,7 @@ def compare(g):
             st.markdown(f'<div class="prose"><p><span class="verdict">{verdict}</span> '
                         + (f'{"All ten" if len(ahead) == 10 else len(ahead)} of the leaders earned more'
                            + (f', {lower_risk} of them at a lower risk class' if lower_risk else '') + '. ' if ahead else '')
-                        + 'Badges show each fund house’s initials.</p></div>', unsafe_allow_html=True)
+                        + '</p></div>', unsafe_allow_html=True)
             st.markdown(f'<p class="note">{PEER_SOURCE}</p>', unsafe_allow_html=True)
 
     # --- Return against risk ------------------------------------------------------------------------------

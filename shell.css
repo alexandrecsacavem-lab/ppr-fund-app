@@ -184,12 +184,15 @@ h1.headline.page { margin-bottom: 16px; }
 .ch-pills .pill { font-size: 13px; font-weight: 600; color: var(--t2); background: var(--s2); padding: 7px 12px; border-radius: 999px; }
 .ch-pills .pill b { color: inherit; }
 .ch-pills .pill.gold { background: var(--acc-soft); color: var(--acc-text); }
-@media (max-width: 860px) { .cmp-hero { grid-template-columns: 1fr; } .cmp-hero > div { padding: 22px; } }
+.cmp-hero > p.ch-note { grid-column: 1 / -1; margin: 0; padding: 2px 6px 0; font-size: 13px; line-height: 1.5; color: var(--t3); max-width: none; }
+@media (max-width: 860px) { .cmp-hero { grid-template-columns: 1fr; } .cmp-hero > div { padding: 22px; } .cmp-hero > p.ch-note { padding: 0 4px; } }
 
 /* Fund-house badges (initials, not logos) */
 .mono { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; font-size: 12px; font-weight: 800;
   letter-spacing: 0.02em; color: hsl(var(--hue) 55% 30%); background: hsl(var(--hue) 70% 90%);
   border: 1px solid hsl(var(--hue) 50% 80%); }
+.mono.logo { background: #fff; border: 1px solid var(--hair); overflow: hidden; padding: 4px; }
+.mono.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .mono.ours-logo { position: relative; overflow: hidden; border: 0; width: 40px; height: 40px; border-radius: 12px;
   background: linear-gradient(135deg, #BFE0FF 0%, #FFFFFF 45%, #FF8A3D 100%); box-shadow: 0 6px 18px var(--acc-soft); }
 .mono.ours-logo::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: #0B1F3A; }
@@ -202,7 +205,7 @@ h1.headline.page { margin-bottom: 16px; }
 /* ---------- Compare: league table in the style of the PPR rankings ---------- */
 .st-key-sec_league { margin-top: 16px !important; }
 .st-key-sec_map, .st-key-sec_alpha, .st-key-sec_long { margin-top: 16px !important; }
-.league { --track: 220px; display: grid; grid-template-columns: 92px 1fr; gap: 8px; margin: 8px 0 8px; }
+.league { --track: 220px; display: grid; grid-template-columns: 96px 1fr; gap: 8px; margin: 8px 0 8px; padding-right: 10px; }
 .lt-axis { display: grid; grid-template-rows: calc(var(--track) + 28px) 122px 24px 30px; font-size: 12px; font-weight: 500; color: var(--t3); }
 .lt-axis div:first-child { align-self: start; padding-top: 4px; }
 .lt-axis div { align-self: center; }
@@ -225,12 +228,15 @@ h1.headline.page { margin-bottom: 16px; }
 .lt-col.ours .lt-bar { background: linear-gradient(180deg, var(--acc), rgba(var(--acc-rgb, 255,201,60), 0.55)); box-shadow: 0 8px 24px var(--acc-soft); }
 .lt-col.ours .lt-v, .lt-col.ours .lt-n { color: var(--acc-text); }
 .lt-col.ours::before { content: ""; position: absolute; inset: -6px -3px; border-radius: 16px; background: var(--acc-soft); z-index: -1; }
-.lt-lines { position: absolute; left: 0; right: 0; top: 28px; height: var(--track); pointer-events: none; z-index: 2; }
-.lt-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--t3); }
-.lt-line span { position: absolute; right: 0; top: -20px; font-size: 11px; font-weight: 600; color: var(--t3); background: var(--s1);
-  padding: 0 4px; border-radius: 4px; }
+.lt-lines { position: absolute; left: 0; right: 0; top: 28px; height: var(--track); pointer-events: none; z-index: 0; }
+.lt-line { position: absolute; left: -6px; right: 0; border-top: 1px dashed var(--t4); }
+/* Labels sit in the left gutter, outside the columns: average above its line, median below */
+.lt-line span { position: absolute; right: calc(100% + 10px); width: 84px; text-align: right; font-size: 11px; font-weight: 600;
+  color: var(--t3); line-height: 1.1; white-space: nowrap; }
+.lt-line span b { margin-left: 4px; color: var(--t2); font-weight: 700; }
+.lt-line.up span { bottom: 2px; } .lt-line.down span { top: 2px; }
 @media (max-width: 860px) {
-  .league { grid-template-columns: 1fr; overflow-x: auto; padding-top: 26px; } .lt-axis { display: none; }
+  .league { grid-template-columns: 1fr; overflow-x: auto; padding-top: 26px; padding-left: 92px; } .lt-axis { display: none; }
   .lt-cols { min-width: 900px; } }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .tiles .tile { background: var(--s2); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px; }

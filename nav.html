@@ -33,7 +33,8 @@ const PAGE = __PAGE__;
   const centre = () => { for (const lg of doc.querySelectorAll('.league')) {
     const ours = lg.querySelector('.lt-col.ours');
     if (ours && lg.scrollWidth > lg.clientWidth && !lg.dataset.centred) {
-      lg.dataset.centred = '1'; lg.scrollLeft = ours.offsetLeft - (lg.clientWidth - ours.offsetWidth) / 2; } } };
+      lg.dataset.centred = '1'; const a = lg.getBoundingClientRect(), b = ours.getBoundingClientRect();
+      lg.scrollLeft += (b.left - a.left) - (a.width - b.width) / 2; } } };
   setTimeout(centre, 400); setTimeout(centre, 1500);
 })();
 </script></body></html>

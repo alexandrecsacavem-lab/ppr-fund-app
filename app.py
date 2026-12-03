@@ -86,11 +86,13 @@ st.markdown(f"<style>{(HERE / 'shell.css').read_text()}:root {{ --acc-rgb: {ACC_
 
 # --- Data and cached runs ---------------------------------------------------------------------------------
 @st.cache_data(show_spinner='Loading the notebook data…')
-def load():
+def load(stamp):
+    # `stamp` changes whenever a file in data/ changes, so new data replace the cached copy without a reboot
     return S.load_data('data')
 
 
-data = load()
+DATA_STAMP = tuple((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in sorted((HERE / 'data').iterdir()))
+data = load(DATA_STAMP)
 m = data['market']
 rf_eur = m['rf_eur']
 
@@ -112,13 +114,13 @@ def to_args(c):
 
 
 @st.cache_data(show_spinner='Rerunning the backtest…', max_entries=64)
-def run(settings: tuple):
+def run(settings: tuple, stamp=DATA_STAMP):
     out = S.run_variant(data, **to_args(dict(settings)))
     return {k: out[k] for k in ['stats', 'fund_eur', 'market_eur', 'picks', 'turnover']}
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def run_opportunity(cost, fee, hedged):
+def run_opportunity(cost, fee, hedged, stamp=DATA_STAMP):
     return S.opportunity_set(data, cost=cost, fee=fee, hedged=hedged)
 
 
@@ -219,10 +221,10 @@ if PAGE == 'fund':
 controls = {k: st.session_state[k] for k in BASE}
 is_base = controls == BASE
 
-mine = run(tuple(controls.items()))
-ours = run(tuple(BASE.items()))
+mine = run(tuple(controls.items()), DATA_STAMP)
+ours = run(tuple(BASE.items()), DATA_STAMP)
 args = to_args(controls)
-opp = run_opportunity(args['cost'], args['fee'], args['hedged'])
+opp = run_opportunity(args['cost'], args['fee'], args['hedged'], DATA_STAMP)
 returns = pd.DataFrame({'Your version': mine['fund_eur'], 'Base case': ours['fund_eur'],
                         'Opportunity set': opp, 'Market (IJH+IJR)': mine['market_eur']})
 shown = ['Your version', 'Opportunity set', 'Market (IJH+IJR)'] + ([] if is_base else ['Base case'])
