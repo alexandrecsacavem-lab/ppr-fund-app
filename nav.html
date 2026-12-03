@@ -1,0 +1,33 @@
+<!doctype html><html><body><script>
+// Runs on every rerun inside a zero-height iframe. When the screen changes, it scrolls the app back to the top (as an
+// app would); it also counts up any big number marked data-count the first time it appears.
+const PAGE = __PAGE__;
+(function () {
+  let host; try { host = window.parent; void host.document.body; } catch (e) { return; }
+  const doc = host.document;
+  if (host.__pprPage !== undefined && host.__pprPage !== PAGE) {
+    for (const el of [doc.querySelector('[data-testid="stMain"]'), doc.querySelector('[data-testid="stAppViewContainer"]'),
+                      doc.scrollingElement]) { try { el && el.scrollTo({top: 0, behavior: 'instant'}); } catch (e) {} }
+  }
+  host.__pprPage = PAGE;
+  const reduced = host.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = (v) => '€' + Math.round(v).toLocaleString('en-US');
+  const run = () => {
+    for (const el of doc.querySelectorAll('[data-count]')) {
+      const to = parseFloat(el.dataset.count);
+      if (el.dataset.shown === el.dataset.count) continue;
+      el.dataset.shown = el.dataset.count;
+      const mem = host.__pprCount || (host.__pprCount = {}), key = el.dataset.key || 'n';
+      const from = key in mem ? mem[key] : to * 0.6;
+      mem[key] = to;
+      if (from === to) continue;
+      if (reduced) { el.textContent = fmt(to); continue; }
+      const t0 = performance.now();
+      const step = (now) => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = fmt(from + (to - from) * e); if (k < 1) host.requestAnimationFrame(step); };
+      host.requestAnimationFrame(step);
+    }
+  };
+  run(); setTimeout(run, 300); setTimeout(run, 1200);
+})();
+</script></body></html>
