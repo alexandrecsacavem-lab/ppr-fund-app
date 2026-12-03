@@ -16,6 +16,21 @@
 .brand .bname { font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: var(--t1); }
 .brand .btag { font-size: 13px; font-weight: 500; color: var(--t3); padding-left: 10px; border-left: 1px solid var(--hair); }
 @media (max-width: 640px) { .brand .btag { display: none; } .st-key-appbar { margin-bottom: 24px; } }
+/* Intro button: a quiet pill next to the dark-mode switch, easy to find but not competing with the content */
+.st-key-appbar_r { gap: 14px !important; flex-wrap: nowrap; }
+.st-key-replay_intro button { min-height: 0; height: 32px; padding: 0 12px 0 9px; border-radius: 999px; gap: 5px;
+  background: var(--s1); border: 1px solid var(--hair); color: var(--t2); box-shadow: none;
+  transition: background 150ms, border-color 150ms, color 150ms; }
+.st-key-replay_intro button p { font-size: 13px; font-weight: 600; }
+.st-key-replay_intro button [data-testid="stIconMaterial"] { font-size: 18px; color: var(--acc-text, var(--acc)); }
+.st-key-replay_intro button:hover { background: var(--s2); border-color: var(--t4); color: var(--t1); }
+.st-key-replay_intro button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .st-key-appbar { flex-wrap: nowrap; gap: 8px; }
+  .st-key-appbar_r { gap: 10px !important; }
+  .st-key-replay_intro button { width: 32px; padding: 0; justify-content: center; }   /* icon only on phones */
+  .st-key-replay_intro button [data-testid="stMarkdownContainer"] { display: none; }
+}
 
 h1.headline.page { margin-bottom: 16px; }
 .sec-title { font-family: var(--display); font-weight: 650; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em;

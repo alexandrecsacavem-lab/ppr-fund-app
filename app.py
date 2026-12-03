@@ -25,12 +25,13 @@ importlib.reload(hero)          # Streamlit Cloud can keep an old copy of hero.p
 importlib.reload(hero_code)
 import intro
 import pages
+importlib.reload(intro)
 importlib.reload(pages)
 importlib.reload(hero_line)
 
 HERO = 'line'       # opening animation: 'line' (the fund's line), 'code' (coin stacks), 'video' (AI video) or None
-REPO_URL = 'https://github.com/diogoalves-jpg/ppr-fund-app'
-NOTEBOOK_NAME = 'FM_Group_AC_v3.ipynb'
+REPO_URL = 'https://github.com/alexandrecsacavem-lab/ppr-fund-app'
+NOTEBOOK_NAME = 'FM_Group_AC_v5.ipynb'
 
 st.set_page_config(page_title='PPR Quality Small & Mid-Cap Fund · backtest', layout='wide',
                    initial_sidebar_state='auto')
@@ -265,15 +266,27 @@ _dd = _g / _g.cummax().clip(lower=1) - 1
 _sizes = data['signals'].groupby('formation').size()
 _, _saver = S.saver(ours['fund_eur'], deduction=S.PPR_DEDUCTION, cap=400, exit_tax=S.TAX_PPR_EXIT)
 _cagr = _g.iloc[-1] ** (12 / len(_g)) - 1
+BASE_VOL = ours['fund_eur'].std() * np.sqrt(12)                       # base-case volatility, as in notebook 4.4
+SRI = S.risk_class(BASE_VOL)                                        # its risk class (1-7), used in the text on every screen
+SRI_BAND = {1: 'under 0.5%', 2: '0.5–5%', 3: '5–12%', 4: '12–20%', 5: '20–30%', 6: '30–80%', 7: '80% or more'}
 
 
-intro.render(end=_g.iloc[-1], start=_g.index[0], stop=_g.index[-1])
+st.session_state.setdefault('intro_replay', 0)
+intro.render(end=_g.iloc[-1], start=_g.index[0], stop=_g.index[-1], replay=st.session_state['intro_replay'])
 
-# --- App bar: the brand and the light switch, on every screen ----------------------------------------------------
+
+def replay_intro():
+    st.session_state['intro_replay'] += 1
+
+
+# --- App bar: the brand, the intro button and the light switch, on every screen --------------------------------------
 with st.container(key='appbar', horizontal=True, vertical_alignment='center'):
     st.markdown('<div class="brand"><span class="logo"></span><span class="bname">PPR Quality</span>'
                 '<span class="btag">Small &amp; mid-cap retirement fund</span></div>', unsafe_allow_html=True)
-    st.toggle('Dark mode', key='dark')
+    with st.container(key='appbar_r', horizontal=True, vertical_alignment='center', gap='small', width='content'):
+        st.button('Intro', icon=':material/play_circle:', key='replay_intro', on_click=replay_intro,
+                  help='Watch the welcome intro again')
+        st.toggle('Dark mode', key='dark')
 
 if PAGE == 'fund':
     st.markdown('<p class="kicker">Nova SBE, Financial Modeling 2270, Group AC</p>', unsafe_allow_html=True)
@@ -593,13 +606,15 @@ if PAGE == 'fund':
 
             vol = table.loc['Annualised volatility', 'Your version']
             sri = S.risk_class(vol)
+            edges = [0.005, 0.05, 0.12, 0.20, 0.30, 0.80]
+            near = min(edges, key=lambda e: abs(vol - e))
             st.markdown(f'**Risk class.** A volatility of {vol:.1%} maps to class **{sri} of 7** on the PRIIPs scale'
-                        + (' (class 5 starts at 20%, so this is close to the line).' if sri == 5 and vol < 0.21 else '.'))
+                        + (f' (classes change at {near:.0%}, so this is close to the line).' if abs(vol - near) < 0.01 else '.'))
 
         with st.expander('What these measures mean'):
             st.markdown("""
     - **Annualised average return**: the mean monthly return × 12. **CAGR**: the yearly growth rate actually achieved.
-    - **Volatility**: how much monthly returns swing, × √12. Class 5 of 7 on the EU risk scale means 20–30%.
+    - **Volatility**: how much monthly returns swing, × √12. On the EU risk scale, class 4 of 7 means 12–20% and class 5 means 20–30%.
     - **Sharpe ratio**: return above 3-month Euribor per unit of volatility.
     - **Maximum drawdown**: the largest fall from a previous peak.
     - **Beta**: how much the portfolio moves when the market moves 1%. Monthly, not annualised.
@@ -678,8 +693,9 @@ if PAGE == 'fund':
     - **Survivorship bias.** The universe holds only companies still listed today, so firms that were later taken over or
       went bankrupt never enter the backtest. This flatters every version against the ETFs, but not against the
       opportunity set, which suffers from the same bias.
-    - **Simplifications.** Dividends are counted before US withholding tax, SEC figures may include later restatements,
-      and trading costs are a flat 0.20% of each euro traded.
+    - **Simplifications.** Dividends are counted before US withholding tax, and trading costs are a flat 0.20% of each euro traded.
+    - **Today's classification.** Accounts come only from filings made before each June, but each company's industry code
+      and filing status are today's, applied to every past June.
     - **How it was built.** The calculations are our notebook's functions and its data; the code, and a test that checks
       every number against the notebook, are in the GitHub repository linked below.
     """)
@@ -694,7 +710,7 @@ with st.container(key='sec_footer'):
     st.markdown(f'<footer class="foot"><p>A backtest, not a promise: past results, simulated with free data, do not predict '
                 f'future returns, and nothing here is investment advice. Built by Group AC for 2270 Financial Modeling '
                 f'at Nova SBE, with help from Claude (Anthropic) for the code.'
-                + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + f'</p><p>{reconciled} <a class="replay" href="?intro=1" target="_self">Replay the intro</a></p></footer>',
+                + (f' Source code: <a href="{REPO_URL}">{REPO_URL}</a>.' if REPO_URL else '') + f'</p><p>{reconciled} <a class="replay" href="?intro=1" target="_self">Watch the intro again</a></p></footer>',
                 unsafe_allow_html=True)
 
 

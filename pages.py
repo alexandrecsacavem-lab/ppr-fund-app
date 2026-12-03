@@ -310,7 +310,7 @@ def suitability(g):
                                'from a fall, and five to ten years leaves little room for that.')
             if loss in ('about 10%', 'about 20%'):
                 reasons.append(f'You would sell after a fall of {loss[6:]}. In the backtest the fund fell {abs(worst_fall):.0%} '
-                               f'from its peak (to {worst_month:%B %Y}), and it is rated 5 of 7 on the EU risk scale: '
+                               f'from its peak (to {worst_month:%B %Y}), and it is rated {g["SRI"]} of 7 on the EU risk scale: '
                                f'falls of 35% to 50% are possible in a severe bear market.')
             if reasons:
                 st.markdown('<div class="verdict-card no"><div class="v-title">This fund is probably not for you.</div>'
@@ -364,7 +364,7 @@ def glance(g):
     ind_html = ''.join(f'<div class="ib"><div class="ib-t"><span>{k}</span><b class="num">{v:.0%}</b></div>'
                        f'<div class="ib-bar"><i style="width:{v / mx * 100:.1f}%"></i></div></div>' for k, v in ind.items())
     facts = [('Fund type', 'PPR in UCITS form, Portuguese law'), ('Invests in', '40 US small and mid-cap companies'),
-             ('Benchmark', '50% S&P MidCap 400 + 50% S&P SmallCap 600, in euros'), ('Risk class', '5 of 7'),
+             ('Benchmark', '50% S&P MidCap 400 + 50% S&P SmallCap 600, in euros'), ('Risk class', f'{g["SRI"]} of 7'),
              ('Recommended horizon', '10 years or more'), ('Rebalancing', 'Every June, equal weights'),
              ('Management fee', '1.25% a year'), ('Trading costs', '0.20% of each euro traded'),
              ('Currency', 'Euro; dollar exposure not hedged'), ('Dealing', 'Daily, at net asset value'),
@@ -391,13 +391,17 @@ def glance(g):
 # =====================================================================================================================
 def compare(g):
     base, mkt = g['ours']['fund_eur'], g['ours']['market_eur']
-    win = base.loc['2023-03-31':]
-    ann = ((1 + win).prod() ** (12 / len(win)) - 1) * 100
+    win = base.loc['2023-03-31':]                                         # March 2023 to the end: the peers' window
+    n_months, span = len(win), f'{win.index[0]:%B %Y} – {win.index[-1]:%B %Y}'
+    ann = ((1 + win).prod() ** (12 / n_months) - 1) * 100
     cum = ((1 + win).prod() - 1) * 100
     vol = base.std() * np.sqrt(12)
     sri = S.risk_class(vol)
-    header('How we compare.',
-           '<span class="first">Ahead of the typical Portuguese PPR, with an edge built for the long run.</span> '
+    ahead = [p for p in PEERS if p[2] > ann]                               # top-10 PPRs with a higher annualised return
+    in_top10 = ann >= PEERS[-1][2]
+    lead = ('Ahead of the typical Portuguese PPR, with an edge built for the long run.' if ann > PPR_MEDIAN else
+            'Behind the typical Portuguese PPR over the last few years; the case for the fund rests on the long run.')
+    header('How we compare.', f'<span class="first">{lead}</span> '
            'Here is the evidence, including the parts that do not flatter us.', kicker='Compare')
 
     lo_, hi_ = 0, 18
@@ -407,7 +411,7 @@ def compare(g):
     same5 = sum(1 for p in PEERS if p[4] == sri)
     with st.container(key='sec_strip'):
         with g['card']('strip', 'Where we would sit among Portugal’s PPRs',
-                       'Annualised return, March 2023 – October 2026, 60 PPRs sold in Portugal'):
+                       f'Annualised return, {span}, {PPR_COUNT} PPRs sold in Portugal'):
             ticks = ''.join(f'<span class="tk" style="left:{pos(v):.2f}%">{v}%</span>' for v in range(0, 19, 3))
             mk = ''.join(f'<div class="{c}" style="left:{pos(v):.2f}%"><i></i><span>{n}<b class="num">{v:.1f}%</b></span></div>'
                          for v, n, c in marks)
@@ -415,13 +419,18 @@ def compare(g):
                 f'<div class="strip"><div class="st-track"><div class="st-fill" style="width:{pos(ann):.2f}%"></div></div>'
                 f'{mk}<div class="m ours" style="left:{pos(ann):.2f}%"><i></i><span>PPR Quality<b class="num">{ann:.1f}%</b></span></div>'
                 f'<div class="st-ticks">{ticks}</div></div>', unsafe_allow_html=True)
-            tiles = [(f'+{ann - PPR_MEDIAN:.1f} pts', 'a year above the median PPR'),
-                     (f'+{ann - PPR_MEAN:.1f} pts', 'a year above the average PPR'),
-                     (f'{sri} of 7', f'risk class, the same as {same5} of the 10 best PPRs')]
-            st.markdown('<div class="tiles t3">' + ''.join(f'<div class="tile"><b class="num">{a}</b><span>{b}</span></div>'
-                                                         for a, b in tiles) + '</div>', unsafe_allow_html=True)
-            st.markdown(f'<p class="note">This window starts in March 2023 and is under four years long, too short to judge '
-                        f'a fund built for ten. Our fund is a backtest; the other PPRs are real funds. '
+            vs = lambda d, what: f'a year {"above" if d >= 0 else "below"} the {what} PPR'
+            sri_txt = (f'risk class, the same as {same5} of the 10 best PPRs' if same5 else
+                       f'risk class; the 10 best PPRs are rated {min(p[4] for p in PEERS)} to {max(p[4] for p in PEERS)}')
+            tiles = [(f'{cum:+.1f}%', f'in total over these {n_months} months'),
+                     (f'{ann - PPR_MEDIAN:+.1f} pts', vs(ann - PPR_MEDIAN, 'median')),
+                     (f'{ann - PPR_MEAN:+.1f} pts', vs(ann - PPR_MEAN, 'average')),
+                     (f'{sri} of 7', sri_txt)]
+            st.markdown('<div class="tiles">' + ''.join(f'<div class="tile"><b class="num">{a}</b><span>{b}</span></div>'
+                                                       for a, b in tiles) + '</div>', unsafe_allow_html=True)
+            rank_txt = (f'That would place it in the top ten, around {len(ahead) + 1}th of {PPR_COUNT + 1}. ' if in_top10 else '')
+            st.markdown(f'<p class="note">{rank_txt}This window starts in {win.index[0]:%B %Y} and is under four years long, '
+                        f'too short to judge a fund built for ten. Our fund is a backtest; the other PPRs are real funds. '
                         f'{PEER_SOURCE.split(";")[0]}.</p>', unsafe_allow_html=True)
 
     with st.container(key='sec_long'):
@@ -436,9 +445,13 @@ def compare(g):
                 f'<div class="vs-row"><span>{html.escape(n)}</span><b class="num">€{v:,.0f}<em>{c:.1%} a year</em></b></div>'
                 f'<div class="vs-bar"><i style="width:{v / top * 100:.1f}%;background:{col}"></i></div>'
                 for n, v, c, col in vals) + '</div>', unsafe_allow_html=True)
+            short = ['the universe it picks from', 'the market']                 # the two benchmarks, in vals order
+            beat = [short[i] for i, (_, v, _, _) in enumerate(vals[1:]) if vals[0][1] > v]
+            verdict = ('the rule beat both the market and the universe it picks from' if len(beat) == 2 else
+                       f'the rule beat {beat[0]}, but not {[x for x in short if x not in beat][0]}' if beat else
+                       'the rule did not beat either benchmark')
             st.markdown(f'<p class="note">Twelve years cover a full cycle: the 2020 crash, the 2022 rate shock and the 2025 '
-                        f'fall. Over that span the rule beat both the market and the universe it picks from.</p>',
-                        unsafe_allow_html=True)
+                        f'fall. Over that span {verdict}.</p>', unsafe_allow_html=True)
 
     with st.container(key='sec_alpha'):
         vs_mkt = S.performance(r['Base case'], r['Market (IJH+IJR)'], g['rf_eur'])
@@ -451,8 +464,16 @@ def compare(g):
             st.markdown('<div class="tiles">' + ''.join(
                 f'<div class="tile"><b class="num">{a}</b><span>{b}</span><em>{c}</em></div>' for a, b, c in tiles)
                 + '</div>', unsafe_allow_html=True)
-            st.markdown('<div class="prose"><p><span class="verdict">The alpha is positive, but twelve years are not enough '
-                        'to prove it is skill rather than luck</span> (a t-statistic below 2). That is why we do not sell '
+            a, t = vs_mkt['Alpha (annualised)'], vs_mkt['Alpha t-statistic']
+            if a > 0 and t < 2:
+                head = ('The alpha is positive, but twelve years are not enough to prove it is skill rather than luck</span> '
+                        f'(a t-statistic of {t:.2f}, below the usual threshold of 2).')
+            elif a > 0:
+                head = (f'The alpha is positive and statistically significant</span> (a t-statistic of {t:.2f}), though a '
+                        'backtest on one sample can still flatter a rule.')
+            else:
+                head = f'Against the market, the alpha is not positive</span> (a t-statistic of {t:.2f}).'
+            st.markdown(f'<div class="prose"><p><span class="verdict">{head} That is why we do not sell '
                         'you a number. We sell a process: a written rule, applied the same way every June, inside a tax '
                         'wrapper that pays you to stay invested.</p></div>', unsafe_allow_html=True)
 
@@ -475,9 +496,13 @@ def compare(g):
             st.markdown(f'<div class="league"><div class="lt-axis"><div>Annualised</div><div class="lt-gap"></div>'
                         f'<div>Cumulative</div><div>Risk (1–7)</div></div><div class="lt-cols">{bars}'
                         f'<div class="lt-lines">{lines}</div></div></div>', unsafe_allow_html=True)
-            st.markdown(f'<p class="note">The leaders earned more over these 44 months, several of them at risk class 4. '
-                        f'{PEER_SOURCE}</p>',
-                        unsafe_allow_html=True)
+            lower_risk = sum(1 for p in ahead if p[4] < sri)
+            if ahead:
+                lead_txt = (f'{"All ten" if len(ahead) == 10 else f"{len(ahead)} of the ten"} earned more over these {n_months} months'
+                            + (f', {lower_risk} of them at a lower risk class than ours. ' if lower_risk else '. '))
+            else:
+                lead_txt = f'None of the ten earned more over these {n_months} months. '
+            st.markdown(f'<p class="note">{lead_txt}{PEER_SOURCE}</p>', unsafe_allow_html=True)
 
 
 # =====================================================================================================================
@@ -499,6 +524,24 @@ def _articles(g):
     ind = now['industry'].map(g['INDUSTRY']).value_counts()
     trough = dd.loc['2025'].idxmin()
     peak_before = gr.loc[:trough].idxmax()
+    # Rank the 2025 fall among all the falls of the backtest (a fall ends when the fund sets a new high)
+    episode = (dd >= 0).cumsum()
+    lows = dd.groupby(episode).min()
+    lows = lows[lows < 0].sort_values()
+    rank = list(lows.index).index(episode.loc[trough]) + 1
+    low_month = lambda ep: dd[episode == ep].idxmin()
+    if rank == 1:
+        ranked_txt = 'its deepest fall in the backtest' + (f', deeper than the {abs(lows.iloc[1]):.0%} of '
+                                                         f'{low_month(lows.index[1]):%B %Y}' if len(lows) > 1 else '')
+    elif rank == 2:
+        ranked_txt = f'its second-deepest fall, after the {abs(lows.iloc[0]):.0%} of {low_month(lows.index[0]):%B %Y}'
+    else:
+        ranked_txt = f'the {rank}th-deepest fall of the backtest'
+    regained = dd.loc[trough:].max() >= 0                                    # set a new high since the bottom
+    share_back = 1 - dd.iloc[-1] / dd.loc[trough]                            # share of the fall recovered by now
+    recovery_txt = ('One who stayed is back above the old high' if regained else
+                    f'One who stayed has since recovered {"most" if share_back >= 0.5 else "part"} of it: by {last:%B %Y} '
+                    f'the fund was {abs(dd.iloc[-1]):.1%} below its old high')
     turn = ours['turnover'].iloc[1:].mean()
     q = f.loc[f'{last.year}-07-31':]
     qm = m.loc[f'{last.year}-07-31':]
@@ -527,11 +570,10 @@ def _articles(g):
              title=f'The {abs(dd.loc[trough]):.0%} fall of {trough:%Y}, and why staying in paid',
              teaser=f'From {peak_before:%B %Y} to {trough:%B %Y} the fund lost {abs(dd.loc[trough]):.0%}. Here is what followed.',
              body=[f'Between {peak_before:%B %Y} and {trough:%B %Y} the fund fell {abs(dd.loc[trough]):.0%} from its peak, '
-                   f'its second-deepest fall after March 2020. Small and mid caps were hit harder than large companies.',
-                   f'A saver who sold at the bottom locked in the loss. One who stayed has since recovered most of it: '
-                   f'by {last:%B %Y} the fund was {abs(dd.iloc[-1]):.1%} below its old high.',
+                   f'{ranked_txt}. Small and mid caps were hit harder than large companies.',
+                   f'A saver who sold at the bottom locked in the loss. {recovery_txt}.',
                    'This is exactly what the PPR is for. Selling early means paying back the tax deduction plus 10% for '
-                   'each year since, so the wrapper quietly rewards patience. A fund rated 5 of 7 will see falls like '
+                   f'each year since, so the wrapper quietly rewards patience. A fund rated {g["SRI"]} of 7 will see falls like '
                    'this again; we would rather say so now.']),
         dict(tag='Process', date='02 Oct 2026', mins=2,
              title='Why we stopped buying AI-exposed businesses in 2023',
@@ -815,7 +857,8 @@ def contact(g):
              'trading costs of 0.20% of each euro the fund buys or sells.'),
             ('Is my money safe?', 'The fund’s assets would be held by an independent depositary bank, separate from the '
              'manager’s own money, as UCITS rules require. That protects you if the manager fails. It does not protect '
-             'you from market falls: this is an equity fund, rated 5 of 7, and it can lose a third of its value or more.'),
+             f'you from market falls: this is an equity fund, rated {g["SRI"]} of 7. In the backtest it fell '
+             f'{abs(g["_dd"].min()):.0%} from its peak at worst, and future falls can be deeper.'),
             ('Why US companies?', 'Because free, standardised and dated financial statements exist for every US-listed '
              'company since 2011, which lets us test the rule honestly. Your investment is in euros; the dollar is not '
              'hedged.'),

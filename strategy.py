@@ -1,5 +1,5 @@
 """
-The strategy's calculations, copied from the group notebook (FM_Group_AC_v3.ipynb).
+The strategy's calculations, copied from the group notebook (FM_Group_AC_v5.ipynb).
 
 Each function below is the notebook function of the same name. The formulas are unchanged; the only
 difference is that the data the notebook keeps in global variables (exchange rate, interest rates) are
@@ -50,6 +50,7 @@ def quality_filters(s, lookback=LOOKBACK_YEARS, fcf_positive_years=FCF_POSITIVE_
     # The quality filters over the chosen window (the leverage gate uses the last year only, as in 2.2)
     revenues = [f'revenue_{k}' for k in range(1, L + 2)]
     required = revenues + cols('cfo') + cols('ebit') + cols('equity_start') + cols('cash_start') + ['da', 'cash']
+    required += cols('capex')                                       # v5: capex must be reported in every year of the window
     s['data_ok']    = (s[required].notna().all(axis=1) & (s[revenues] > 0).all(axis=1)
                        & (s['fy_end'] <= s['formation'] - pd.Timedelta(days=REPORT_LAG_DAYS)) & ~s['debt_unknown'])
     s['ai_ok']      = ~(use_ai_list & (s['formation'] >= AI_LIST_START) & s['sic'].isin(AI_RED_SIC))
@@ -131,6 +132,7 @@ def performance(r, bench, rf):
     resid = excess - alpha - beta * bench_excess                    # the part the regression leaves unexplained
     spread = ((bench_excess - bench_excess.mean()) ** 2).sum()
     se_alpha = resid.std(ddof=2) * np.sqrt(1 / len(r) + bench_excess.mean() ** 2 / spread)   # standard error of alpha
+    resid_vol = resid.std(ddof=2) * np.sqrt(PERIODS)                # annualised volatility of the residual (stock-specific risk)
 
     active = r - bench                                              # monthly return above the benchmark
     tracking_error = active.std() * np.sqrt(PERIODS)
@@ -149,6 +151,7 @@ def performance(r, bench, rf):
         'Alpha t-statistic':                alpha / se_alpha if se_alpha > 0 else np.nan,
         'Tracking error':                   tracking_error,
         'Information ratio':                PERIODS * active.mean() / tracking_error if tracking_error > 0 else np.nan,
+        'Information ratio (regression)':   PERIODS * alpha / resid_vol if resid_vol > 1e-12 else np.nan,   # alpha / residual vol
     })
 
 

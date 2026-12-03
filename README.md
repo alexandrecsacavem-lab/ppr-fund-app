@@ -13,8 +13,8 @@ see the effect on performance against two benchmarks: the S&P 400 + 600 ETFs and
 
 ## The app's screens
 
-The app opens with a short intro (first visit only, always skippable; add `?intro=1` to the address to replay it), then
-works like a phone app, with a tab bar at the bottom:
+The app opens with a short intro each time it is opened (always skippable, with a "Don't show this again" box that is
+remembered in that browser; the **Intro** button next to the dark-mode switch plays it again), then works like a phone app, with a tab bar at the bottom:
 
 | Tab | What it shows | Code |
 |---|---|---|
@@ -29,7 +29,7 @@ scrolls back to the top when you change tab. Nothing needs a paid service.
 
 ## How it stays consistent with the notebook
 
-- `strategy.py` contains the notebook's functions (`quality_filters`, `select_portfolio`, `backtest`, `to_eur`,
+- `strategy.py` contains the notebook's (v5) functions (`quality_filters`, `select_portfolio`, `backtest`, `to_eur`,
   `performance`, `saver`) with the formulas unchanged. Only the data the notebook keeps in global variables are
   passed in as arguments.
 - `data/` holds the notebook's own data, exported at the end of a full run: every company-year in the universe with
