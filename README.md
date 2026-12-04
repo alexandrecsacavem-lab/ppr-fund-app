@@ -9,11 +9,27 @@ its quality gates, and buys the best 40 at equal weights, at most 10 per industr
 (score weights, number of stocks, industry limit, quality gates, AI exclusion list, costs, fee, currency hedge) and
 see the effect on performance against two benchmarks: the S&P 400 + 600 ETFs and the equal-weighted universe.
 
-**Live app:** https://ppr-quality-fund.streamlit.app
+**Live app:** https://ppr-quality-fund-oficial.streamlit.app
+
+## The app's screens
+
+The app opens with a short intro each time it is opened (always skippable, with a "Don't show this again" box that is
+remembered in that browser; the **Intro** button next to the dark-mode switch plays it again), then works like a phone app, with a tab bar at the bottom:
+
+| Tab | What it shows | Code |
+|---|---|---|
+| **Fund** (centre) | The backtest the course asks for: change the rule in the sidebar and see growth, risk measures, year-by-year returns and holdings. Also why savers can trust the fund, and quick links. | `app.py` |
+| **My PPR** | A saver's own simulation: monthly amount, age, withdrawal age, IRS. Shows the yearly tax refund (20%, capped by age), a range of outcomes built from whole years of the backtest (with a cautious option at about 6% a year), PPR vs ordinary account, the notebook's 2014 illustration, the suitability questions and a shareable summary. | `pages.py` |
+| **Compare** | Our fund against Portugal's ten best PPRs over March 2023 – October 2026 (published by Oxy Capital from Bloomberg data), return against risk class, and alpha with its t-statistic. | `pages.py` |
+| **Insights** | Fund letters written from the backtest data, and a newsletter sign-up (demo: nothing is stored). | `pages.py` |
+| **Contact** | A demo contact form (nothing is sent or stored), ways to reach the team, and common questions. | `pages.py` |
+
+`intro.html` draws the intro (WebGL, no libraries), `shell.css` styles the tab bar and the new screens, and `nav.html`
+scrolls back to the top when you change tab. Nothing needs a paid service.
 
 ## How it stays consistent with the notebook
 
-- `strategy.py` contains the notebook's functions (`quality_filters`, `select_portfolio`, `backtest`, `to_eur`,
+- `strategy.py` contains the notebook's (v5) functions (`quality_filters`, `select_portfolio`, `backtest`, `to_eur`,
   `performance`, `saver`) with the formulas unchanged. Only the data the notebook keeps in global variables are
   passed in as arguments.
 - `data/` holds the notebook's own data, exported at the end of a full run: every company-year in the universe with
